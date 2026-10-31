@@ -148,7 +148,7 @@ export type Driver = {
   rating: number;
   profilePictureUrl: string;
   phoneNumber: string;
-  /** Already masked by the API, e.g. AB**34 */
+  /** Full plate, so the client can match it against the arriving vehicle */
   plateNumber?: string | null;
   /** Up to 2 vehicle exterior photos */
   vehicleImages?: string[];
@@ -179,7 +179,38 @@ export type RequestBooking = {
   itemType: string | null;
   requireSignature: boolean;
   voucherRewardId?: string;
+  /** ASAP only: scanned QR of the driver the client is with. Assigns them directly. */
+  driverQr?: string;
 };
+
+/** The driver behind a scanned QR, and whether they can take the booking. */
+export type DriverQrPreview = {
+  driver: {
+    id: string;
+    name: string;
+    profilePictureUrl: string | null;
+    plateNumber: string | null;
+    vehicleName: string | null;
+    maxLoadKg: number | null;
+    rating: number;
+  };
+  eligible: boolean;
+  code?: string;
+  message?: string;
+};
+
+/** Searching screen sends the booking; payment screen sends what it will book. */
+export type DriverQrPreviewInput =
+  | {bookingId: string}
+  | {
+      draft: {
+        vehicleTypeId: string;
+        variantId: string | null;
+        bookingTypeValue: string | null;
+        addedServices: Pick<Service, "key" | "quantity">[];
+        pickUp: {lat: number; lng: number};
+      };
+    };
 
 export type RequestedDriver = {
   id: string;

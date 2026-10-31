@@ -1,6 +1,6 @@
 import DriverDetailsModal from "@/components/modals/driverDetailsModal";
+import ScanDriverQrModal from "@/components/qr/ScanDriverQrModal";
 import DriverWorkloadNotice from "@/components/DriverWorkloadNotice";
-import TipButton from "@/components/tip/TipButton";
 import TipSheet from "@/components/tip/TipSheet";
 import {useBookingSettings} from "@/hooks/useBookingSettings";
 import {useTipUpdate} from "@/hooks/useTipUpdate";
@@ -131,6 +131,25 @@ export default function SearchingDriver() {
   useEffect(() => {
     if (!canEditTip) setTipSheetOpen(false);
   }, [canEditTip]);
+
+  // Scan the QR of a driver the client is with: assigns them directly (ASAP).
+  const canScanQr = !isPooling && !waitingForTripStart && !isExiting;
+  const [qrScannerOpen, setQrScannerOpen] = useState(false);
+  const [qrAssigning, setQrAssigning] = useState(false);
+  const qrTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const clearQrTimeout = useCallback(() => {
+    if (qrTimeoutRef.current) clearTimeout(qrTimeoutRef.current);
+    qrTimeoutRef.current = null;
+  }, []);
+
+  useEffect(() => {
+    if (canScanQr) return;
+    clearQrTimeout();
+    setQrScannerOpen(false);
+    setQrAssigning(false);
+  }, [canScanQr, clearQrTimeout]);
+
+  useEffect(() => clearQrTimeout, [clearQrTimeout]);
 
   const resyncBookingState = useCallback(async () => {
     if (!bookingId) return;
@@ -559,6 +578,74 @@ export default function SearchingDriver() {
     };
   }, [selectedDriver?.id, socket, isPooling, bookingId, resyncBookingState]);
 
+  // Success arrives as `driverAccepted` (handled above); a refusal keeps the
+  // search going.
+  useEffect(() => {
+    const handleQrAssignFailed = ({
+      bookingId: failedId,
+      message,
+    }: {
+      bookingId?: string;
+      code?: string;
+      message?: string;
+    }) => {
+      if (failedId && failedId !== bookingId) return;
+      clearQrTimeout();
+      setQrAssigning(false);
+      setQrScannerOpen(false);
+      Toast.show({
+        type: "error",
+        text1: "Can't book this driver",
+        text2: message || "Please try again.",
+        position: "top",
+        visibilityTime: 6_000,
+        swipeable: true,
+        topOffset: 50,
+      });
+    };
+
+    socket.on("driverQrAssignFailed", handleQrAssignFailed);
+    return () => {
+      socket.off("driverQrAssignFailed", handleQrAssignFailed);
+    };
+  }, [socket, bookingId, clearQrTimeout]);
+
+  const handleQrConfirmed = (qr: string) => {
+    if (qrAssigning) return;
+    // socket.io would hold the request and send it at some later reconnect.
+    if (!socket.connected) {
+      setQrScannerOpen(false);
+      Toast.show({
+        type: "error",
+        text1: "You're offline",
+        text2: "Check your connection and try again.",
+        position: "top",
+        visibilityTime: 5_000,
+        topOffset: 50,
+      });
+      return;
+    }
+
+    setQrAssigning(true);
+    socket.emit("assignDriverByQr", {bookingId, qr});
+
+    clearQrTimeout();
+    qrTimeoutRef.current = setTimeout(() => {
+      setQrAssigning(false);
+      setQrScannerOpen(false);
+      Toast.show({
+        type: "error",
+        text1: "No response",
+        text2: "We couldn't confirm the driver. Please try again.",
+        position: "top",
+        visibilityTime: 5_000,
+        topOffset: 50,
+      });
+      // It may have gone through with the reply lost.
+      void resyncBookingState();
+    }, 15_000);
+  };
+
   const handleRemoveDriver = (id: string) => {
     setDrivers((prev) => prev.filter((driver) => driver.id !== id));
     socket.emit("asapTimerEnd", {driverId: id, bookingId});
@@ -601,7 +688,7 @@ export default function SearchingDriver() {
         )}
 
         {/* Center Section: The Radar */}
-        <View className="flex-1 justify-center items-center">
+        <View className="items-center justify-center flex-1">
           {/* Ambient Pulse Glow */}
           <AnimatedView
             className="absolute rounded-full size-64 bg-orange-500/50"
@@ -612,7 +699,7 @@ export default function SearchingDriver() {
           />
 
           {/* Main Radar Disc */}
-          <View className="overflow-hidden justify-center items-center rounded-full border size-72 border-white/10 bg-black/40">
+          <View className="items-center justify-center overflow-hidden border rounded-full size-72 border-white/10 bg-black/40">
             {/* Background Rings */}
             {[1, 2, 3].map((i) => (
               <View
@@ -648,7 +735,7 @@ export default function SearchingDriver() {
             </AnimatedView>
 
             {/* Center Logo Hub */}
-            <View className="justify-center items-center rounded-full border-2 border-orange-500 shadow-2xl size-28 bg-slate-900 shadow-orange-500/50">
+            <View className="items-center justify-center border-2 border-orange-500 rounded-full shadow-2xl size-28 bg-slate-900 shadow-orange-500/50">
               <Image
                 source={STATIC_IMAGES.fastmetLogo}
                 style={{width: 50, height: 50}}
@@ -672,20 +759,9 @@ export default function SearchingDriver() {
             />
           )}
 
-          {canEditTip && (
-            <View className="mt-3">
-              <TipButton
-                variant="dark"
-                tipAmount={tipAmount}
-                locked={tipLocked}
-                onPress={() => setTipSheetOpen(true)}
-              />
-            </View>
-          )}
-
           {/* Waiting for trip start banner — pooling only */}
           {isPooling && waitingForTripStart ? (
-            <View className="flex-row gap-3 items-center px-4 py-3 mb-3 rounded-2xl border bg-green-500/20 border-green-500/40">
+            <View className="flex-row items-center gap-3 px-4 py-3 mb-3 border rounded-2xl bg-green-500/20 border-green-500/40">
               <Ionicons name="checkmark-circle" size={24} color="#10B981" />
               <View className="flex-1">
                 <Text className="font-bold text-white">Offer Accepted!</Text>
@@ -695,14 +771,44 @@ export default function SearchingDriver() {
               </View>
             </View>
           ) : (
-            <Pressable
-              onPress={handleCancelRequest}
-              className="items-center py-4 mt-4 w-full rounded-2xl shadow-lg bg-white/30 active:opacity-90"
-            >
-              <Text className="text-lg font-bold text-white">
-                Cancel Request
-              </Text>
-            </Pressable>
+            // One compact row so the offer list keeps the space
+            <View className="flex-row gap-2 mt-3">
+              <ActionChip
+                icon="close"
+                label="Cancel"
+                accessibilityLabel="Cancel request"
+                tone="neutral"
+                onPress={handleCancelRequest}
+              />
+              {canEditTip && (
+                <ActionChip
+                  icon="gift"
+                  label={
+                    tipAmount > 0
+                      ? `₱${tipAmount.toLocaleString("en-US")} tip`
+                      : "Add tip"
+                  }
+                  accessibilityLabel={
+                    tipAmount > 0
+                      ? `Change tip, currently ₱${tipAmount}${
+                          tipLocked ? ", raise only" : ""
+                        }`
+                      : "Add a tip"
+                  }
+                  tone={tipAmount > 0 ? "success" : "accent"}
+                  onPress={() => setTipSheetOpen(true)}
+                />
+              )}
+              {canScanQr && (
+                <ActionChip
+                  icon="qr-code-outline"
+                  label="Scan QR"
+                  accessibilityLabel="Scan driver QR"
+                  tone="accent"
+                  onPress={() => setQrScannerOpen(true)}
+                />
+              )}
+            </View>
           )}
         </View>
       </View>
@@ -716,9 +822,54 @@ export default function SearchingDriver() {
         onClose={() => setTipSheetOpen(false)}
         onSubmit={submitTip}
       />
+
+      <ScanDriverQrModal
+        visible={qrScannerOpen}
+        previewInput={bookingId ? {bookingId} : null}
+        onClose={() => {
+          if (!qrAssigning) setQrScannerOpen(false);
+        }}
+        onConfirm={handleQrConfirmed}
+        confirming={qrAssigning}
+      />
     </ImageBackground>
   );
 }
+
+const ACTION_CHIP_TONES = {
+  accent: {box: "border-lightPrimary/70 bg-black/40", color: "#FFA840"},
+  success: {box: "border-green-400/60 bg-green-500/20", color: "#4ADE80"},
+  neutral: {box: "border-white/25 bg-white/15", color: "#FFFFFF"},
+} as const;
+
+const ActionChip = ({
+  icon,
+  label,
+  accessibilityLabel,
+  tone,
+  onPress,
+}: {
+  icon: React.ComponentProps<typeof Ionicons>["name"];
+  label: string;
+  accessibilityLabel: string;
+  tone: keyof typeof ACTION_CHIP_TONES;
+  onPress: () => void;
+}) => {
+  const {box, color} = ACTION_CHIP_TONES[tone];
+  return (
+    <Pressable
+      onPress={onPress}
+      accessibilityRole="button"
+      accessibilityLabel={accessibilityLabel}
+      className={`flex-1 flex-row gap-1.5 justify-center items-center px-2 py-3 rounded-xl border active:opacity-80 ${box}`}
+    >
+      <Ionicons name={icon} size={16} color={color} />
+      <Text className="text-sm font-semibold" style={{color}} numberOfLines={1}>
+        {label}
+      </Text>
+    </Pressable>
+  );
+};
 
 const DriverListCard = ({
   drivers,
@@ -979,7 +1130,7 @@ const DriverRow = memo(
         }}
       >
         <Pressable onPress={handlePress}>
-          <View className="relative px-4 pt-3 pb-4 w-full bg-gray-100 rounded-md">
+          <View className="relative w-full px-4 pt-3 pb-4 bg-gray-100 rounded-md">
             {/* Progress Bar (background) */}
             <View className="absolute bottom-0 left-0 right-0 h-[3px] bg-black/5">
               <Animated.View
@@ -992,7 +1143,7 @@ const DriverRow = memo(
             </View>
 
             {/* Top row: Driver Info + Distance */}
-            <View className="flex-row gap-3 items-center">
+            <View className="flex-row items-center gap-3">
               {driver.profilePicture ? (
                 <Image
                   source={{uri: driver.profilePicture}}
@@ -1013,14 +1164,17 @@ const DriverRow = memo(
 
                 <View className="mt-0.5 flex-row items-center gap-1">
                   <Ionicons name="star" size={14} color="#FBBF24" />
-                  <Text className="flex-shrink text-xs text-gray-500" numberOfLines={1}>
+                  <Text
+                    className="flex-shrink text-xs text-gray-500"
+                    numberOfLines={1}
+                  >
                     {driver.rating} ({driver.totalBookings} bookings)
                   </Text>
                 </View>
               </View>
 
               {typeof driver.distance === "number" && (
-                <View className="justify-center items-center px-3 py-2 bg-orange-500 rounded-xl shrink-0">
+                <View className="items-center justify-center px-3 py-2 bg-orange-500 rounded-xl shrink-0">
                   <Text className="text-[10px] uppercase tracking-wide text-white">
                     Approx. Distance
                   </Text>
@@ -1035,7 +1189,7 @@ const DriverRow = memo(
 
             {/* Workload notice: own full-width row */}
             {showAvailability && (
-              <View className="mt-2 w-full">
+              <View className="w-full mt-2">
                 <DriverWorkloadNotice
                   variant="pill"
                   label={describeOfferWorkload(driver)}
@@ -1085,8 +1239,8 @@ const SearchRadiusIndicator = () => {
       </Text>
 
       {/* Search Radius Indicator */}
-      <View className="px-4 py-2 mt-4 rounded-full border bg-orange-500/20 border-orange-500/30">
-        <View className="flex-row gap-2 items-center">
+      <View className="px-4 py-2 mt-4 border rounded-full bg-orange-500/20 border-orange-500/30">
+        <View className="flex-row items-center gap-2">
           <Ionicons name="radio-outline" size={16} color="#FB923D" />
           <Text className="text-sm font-semibold text-orange-400">
             Searching within {formatRadius(searchRadius)} radius
@@ -1112,8 +1266,8 @@ const CitySearchIndicator = ({city}: {city?: string}) => {
         Looking for available drivers in your area
       </Text>
 
-      <View className="px-4 py-2 mt-4 rounded-full border bg-orange-500/20 border-orange-500/30">
-        <View className="flex-row gap-2 items-center">
+      <View className="px-4 py-2 mt-4 border rounded-full bg-orange-500/20 border-orange-500/30">
+        <View className="flex-row items-center gap-2">
           <Ionicons name="location-outline" size={16} color="#FB923D" />
           <Text className="text-sm font-semibold text-orange-400">
             Searching in {city ?? "your pick up location"}

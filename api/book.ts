@@ -1,5 +1,11 @@
 import api from "@/lib/axios";
-import {ActiveBooking, CompletedBooking, RequestedDriver} from "@/types/book";
+import {
+  ActiveBooking,
+  CompletedBooking,
+  DriverQrPreview,
+  DriverQrPreviewInput,
+  RequestedDriver,
+} from "@/types/book";
 
 export const getUserBookings = async (
   status: string,
@@ -33,6 +39,18 @@ export const getBookingOffers = async (
   offers: RequestedDriver[];
 }> => {
   const res = await api.get(`/booking/${bookingId}/offers`);
+  return res.data;
+};
+
+/** Who a scanned driver QR belongs to and whether they can take the booking. */
+export const previewDriverQr = async (
+  qr: string,
+  input: DriverQrPreviewInput,
+): Promise<DriverQrPreview> => {
+  const res = await api.post<DriverQrPreview>(`/booking/driver-qr/preview`, {
+    qr,
+    ...input,
+  });
   return res.data;
 };
 

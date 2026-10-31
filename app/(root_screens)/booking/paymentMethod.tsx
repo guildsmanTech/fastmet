@@ -1,3 +1,4 @@
+import ScanDriverQrModal from "@/components/qr/ScanDriverQrModal";
 import VoucherPickerModal from "@/components/voucher/VoucherPickerModal";
 import {useAuth} from "@/hooks/useAuth";
 import {clearCachedQuotes, requestFreshQuote} from "@/hooks/useBookingQuote";
@@ -5,7 +6,7 @@ import {queryClient} from "@/lib/queryClient";
 import {rewardKeys} from "@/queries/rewardQueries";
 import {useSocket} from "@/sockets/context/SocketProvider";
 import {useAppStore} from "@/store/useAppStore";
-import {Booking, RequestBooking} from "@/types/book";
+import {Booking, DriverQrPreviewInput, RequestBooking} from "@/types/book";
 import {IssuedReward} from "@/types/voucher";
 import {STATIC_IMAGES} from "@/utils/constants";
 import {generateBookingRef} from "@/utils/helpers/booking";
@@ -81,7 +82,39 @@ export default function PaymentMethod() {
     setSelectedVoucher(null);
   };
 
-  const handleBookNow = async () => {
+  // Book the driver the client is with by scanning their QR (ASAP only)
+  const isAsap = bookingType?.type === "asap";
+  const [qrScannerOpen, setQrScannerOpen] = useState(false);
+  const [qrPreviewInput, setQrPreviewInput] =
+    useState<DriverQrPreviewInput | null>(null);
+
+  const openQrScanner = () => {
+    if (isSubmittingRef.current || loading) return;
+    const {selectedVehicle, pickUp, addedServices} = useAppStore.getState();
+    if (!selectedVehicle || !pickUp || !bookingType) return;
+
+    // The driver is checked against what is about to be booked.
+    setQrPreviewInput({
+      draft: {
+        vehicleTypeId: selectedVehicle._id,
+        variantId: selectedVehicle.variant?._id ?? null,
+        bookingTypeValue: bookingType.value ?? null,
+        addedServices: addedServices.map((service) => ({
+          key: service.key,
+          quantity: service.quantity ?? 1,
+        })),
+        pickUp: pickUp.coords,
+      },
+    });
+    setQrScannerOpen(true);
+  };
+
+  const handleQrConfirmed = (driverQr: string) => {
+    setQrScannerOpen(false);
+    void handleBookNow(driverQr);
+  };
+
+  const handleBookNow = async (driverQr?: string) => {
     // Immediate protection against rapid clicks (ref is synchronous, no render delay)
     if (isSubmittingRef.current || loading) {
       return;
@@ -166,7 +199,7 @@ export default function PaymentMethod() {
           isSubmittingRef.current = false;
           Alert.alert(
             "Price updated",
-            `Your total is now Php ${newTotal.toFixed(2)}.${selectedVoucher ? " Please re-apply your voucher." : ""} Tap Book Now to confirm.`,
+            `Your total is now Php ${newTotal.toFixed(2)}.${selectedVoucher ? " Please re-apply your voucher." : ""} ${driverQr ? "Scan the driver's QR again to confirm." : "Tap Book Now to confirm."}`,
           );
           return;
         }
@@ -222,6 +255,8 @@ export default function PaymentMethod() {
         itemType: itemType,
         requireSignature,
         voucherRewardId: selectedVoucher?.reward._id, // Include voucher if selected
+        // Scanned QR: the server assigns that driver directly (ASAP only)
+        ...(driverQr && bookingType.type === "asap" ? {driverQr} : {}),
       };
 
       // Send via socket
@@ -271,6 +306,10 @@ export default function PaymentMethod() {
       city?: string;
       message: string;
       noDriversOnline?: boolean;
+      /** Scanned-QR booking: the driver was assigned directly. */
+      driverAssigned?: boolean;
+      /** Scanned-QR booking that fell back to the normal search: why. */
+      qrError?: string;
     }) => {
       clearSubmitTimeout();
       // Guard against duplicate events causing multiple navigation
@@ -327,7 +366,28 @@ export default function PaymentMethod() {
 
         if (!state.bookingType) return;
 
-        if (
+        if (state.bookingType.type === "asap" && data.driverAssigned) {
+          // Scanned driver took it directly: straight to the trip map.
+          queryClient.invalidateQueries({queryKey: ["userBookingCounts"]});
+          queryClient.invalidateQueries({
+            queryKey: ["userBookings", "active"],
+            exact: false,
+          });
+          if (router.canDismiss()) router.dismissAll();
+          router.replace({
+            pathname: "/(root_screens)/booking/viewOnMap",
+            params: {bookingId: data.bookingId},
+          });
+          Toast.show({
+            type: "driverAccepted",
+            text1: "Driver Assigned! 🎉",
+            text2: "Your driver is getting ready for pickup",
+            position: "top",
+            visibilityTime: 10_000,
+            swipeable: true,
+            topOffset: 50,
+          });
+        } else if (
           state.bookingType.type === "asap" ||
           state.bookingType.type === "pooling"
         ) {
@@ -341,6 +401,19 @@ export default function PaymentMethod() {
               city: data.city,
             },
           });
+
+          // The scanned driver couldn't take it; the normal search runs.
+          if (data.qrError) {
+            Toast.show({
+              type: "info",
+              text1: "Couldn't assign that driver",
+              text2: `${data.qrError} We're finding drivers nearby instead.`,
+              position: "top",
+              visibilityTime: 8_000,
+              swipeable: true,
+              topOffset: 50,
+            });
+          }
         } else {
           Toast.show({
             type: data.noDriversOnline ? "info" : "success",
@@ -433,6 +506,22 @@ export default function PaymentMethod() {
               visibilityTime: 4000,
             });
           });
+        return;
+      }
+
+      // Scanned driver refused before anything was created: the price lock
+      // still holds, so the client can scan again or book normally.
+      if (
+        data.code === "DRIVER_QR_INVALID" ||
+        data.code === "DRIVER_QR_UNAVAILABLE"
+      ) {
+        Toast.show({
+          type: "error",
+          text1: "Can't book this driver",
+          text2: data.message,
+          position: "top",
+          visibilityTime: 6000,
+        });
         return;
       }
 
@@ -783,16 +872,35 @@ export default function PaymentMethod() {
           </Text>
         )}
 
-        <Pressable
-          className={`flex-1 py-3 rounded-md bg-lightPrimary ${loading ? "opacity-50" : "active:bg-darkPrimary"}`}
-          onPress={handleBookNow}
-          disabled={loading}
-        >
-          <Text className="text-lg font-bold text-center text-white">
-            {loading ? "Booking..." : "Book Now"}
-          </Text>
-        </Pressable>
+        <View className="flex-row gap-2">
+          {isAsap && (
+            <Pressable
+              className={`flex-row gap-1.5 justify-center items-center px-4 py-3 rounded-md border-2 border-lightPrimary ${loading ? "opacity-50" : "active:bg-orange-50"}`}
+              onPress={openQrScanner}
+              disabled={loading}
+            >
+              <Ionicons name="qr-code-outline" size={20} color="#FFA840" />
+              <Text className="font-bold text-lightPrimary">Driver QR</Text>
+            </Pressable>
+          )}
+          <Pressable
+            className={`flex-1 py-3 rounded-md bg-lightPrimary ${loading ? "opacity-50" : "active:bg-darkPrimary"}`}
+            onPress={() => void handleBookNow()}
+            disabled={loading}
+          >
+            <Text className="text-lg font-bold text-center text-white">
+              {loading ? "Booking..." : "Book Now"}
+            </Text>
+          </Pressable>
+        </View>
       </View>
+
+      <ScanDriverQrModal
+        visible={qrScannerOpen}
+        previewInput={qrPreviewInput}
+        onClose={() => setQrScannerOpen(false)}
+        onConfirm={handleQrConfirmed}
+      />
 
       {/* Voucher Picker Modal */}
       <VoucherPickerModal

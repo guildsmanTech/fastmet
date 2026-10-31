@@ -1,5 +1,8 @@
 const isPreview = process.env.APP_VARIANT === "preview";
 
+const CAMERA_PERMISSION_TEXT =
+  "FastMet uses your camera to take photos, scan your driver's QR code, and verify your identity with a live face scan.";
+
 export default {
   expo: {
     name: "FastMet",
@@ -27,8 +30,7 @@ export default {
           "We need your location to show navigation and track deliveries.",
         NSPhotoLibraryUsageDescription:
           "We need access to your photos to upload pictures.",
-        NSCameraUsageDescription:
-          "FastMet uses your camera to take photos and to verify your identity with a live face scan.",
+        NSCameraUsageDescription: CAMERA_PERMISSION_TEXT,
       },
     },
     android: {
@@ -57,6 +59,8 @@ export default {
         "android.permission.READ_MEDIA_VIDEO",
         "android.permission.READ_EXTERNAL_STORAGE",
         "android.permission.WRITE_EXTERNAL_STORAGE",
+        // expo-camera is only used to scan QR codes; nothing records audio.
+        "android.permission.RECORD_AUDIO",
       ],
     },
     web: {
@@ -84,6 +88,14 @@ export default {
       "expo-web-browser",
       "expo-secure-store",
       [
+        "expo-camera",
+        {
+          cameraPermission: CAMERA_PERMISSION_TEXT,
+          microphonePermission: false,
+          recordAudioAndroid: false,
+        },
+      ],
+      [
         "expo-notifications",
         {
           icon: "./assets/fastmet/logo.png",
@@ -105,6 +117,7 @@ export default {
           organization: "guildsman-technology",
         },
       ],
+      "./plugins/withGradleMemory",
       ...(isPreview ? ["./plugins/withChucker"] : []),
     ],
     experiments: {
