@@ -8,7 +8,6 @@ import {
 } from "@/utils/helpers/booking";
 import {formatDate, isWithinReportWindow} from "@/utils/helpers/date";
 import {Ionicons} from "@expo/vector-icons";
-import {Image} from "expo-image";
 import {router} from "expo-router";
 import React, {useMemo, useState} from "react";
 import {
@@ -33,7 +32,9 @@ import {
   SelectedServices,
 } from "../BookingSeeMoreInfo";
 import BookingReportAction from "../BookingReportAction";
+import DriverPhotoPair from "../DriverPhotoPair";
 import ImageViewer from "../ImageViewer";
+import PlateNumberText from "../PlateNumberText";
 import StarDisplay from "../StarDisplay";
 
 function isActiveBooking(
@@ -169,29 +170,15 @@ export default function SeeMoreModalDisplay({
                 </Text>
                 <View className="flex-row justify-between items-center">
                   <View className="flex-row gap-2 justify-center items-center flex-1 mr-2">
-                    {data.driver.profilePictureUrl ? (
-                      <Pressable
-                        className="w-[48px] h-[48px] rounded-full overflow-hidden"
-                        onPress={() => {
-                          setImageViewerVisible(true);
-                          setSelectedImageUrl(data.driver.profilePictureUrl);
-                        }}
-                      >
-                        <Image
-                          source={{uri: data.driver.profilePictureUrl}}
-                          style={{width: "100%", height: "100%"}}
-                          contentFit="cover"
-                        />
-                      </Pressable>
-                    ) : (
-                      <Ionicons
-                        name="person-circle"
-                        size={44}
-                        color="#F7931E"
-                      />
-                    )}
+                    <DriverPhotoPair
+                      profilePictureUrl={data.driver.profilePictureUrl}
+                      plateImage={data.driver.plateImage}
+                    />
                     <View className="flex-1">
-                      <Text className="text-lg font-semibold text-gray-800 capitalize">
+                      <Text
+                        className="text-lg font-semibold text-gray-800 capitalize"
+                        numberOfLines={1}
+                      >
                         {data.driver.name}
                       </Text>
                       <View className="flex-row gap-2 items-center">
@@ -199,6 +186,9 @@ export default function SeeMoreModalDisplay({
                         <Text className="text-sm font-semibold text-gray-600">
                           ({data.driver.rating})
                         </Text>
+                      </View>
+                      <View className="mt-0.5">
+                        <PlateNumberText plateNumber={data.driver.plateNumber} />
                       </View>
                       {onPressDriverProfile && (
                         <Pressable

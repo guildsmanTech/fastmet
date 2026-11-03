@@ -1,21 +1,21 @@
+import DriverPhotoPair from "@/components/DriverPhotoPair";
 import DriverWorkloadNotice from "@/components/DriverWorkloadNotice";
 import LiveTrackingMapScreen from "@/components/maps/LiveTrackingMapScreen";
 import StarDisplay from "@/components/StarDisplay";
 import {describeDriverQueue} from "@/utils/helpers/driverWorkload";
-import { useShareRouteMutation } from "@/mutations/booking";
-import { useBooking } from "@/queries/bookingQueries";
+import {useShareRouteMutation} from "@/mutations/booking";
+import {useBooking} from "@/queries/bookingQueries";
 import {
   clearConversationUnreadInCache,
   getConversationUnreadFromCache,
 } from "@/queries/conversation";
-import { useSocket } from "@/sockets/context/SocketProvider";
-import { useAppStore } from "@/store/useAppStore";
-import { createConversationId } from "@/utils/helpers/booking";
-import { openChat as openChatScreen } from "@/utils/helpers/openChat";
-import { Ionicons } from "@expo/vector-icons";
-import { Image } from "expo-image";
-import { router, useFocusEffect, useLocalSearchParams } from "expo-router";
-import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {useSocket} from "@/sockets/context/SocketProvider";
+import {useAppStore} from "@/store/useAppStore";
+import {createConversationId} from "@/utils/helpers/booking";
+import {openChat as openChatScreen} from "@/utils/helpers/openChat";
+import {Ionicons} from "@expo/vector-icons";
+import {router, useFocusEffect, useLocalSearchParams} from "expo-router";
+import React, {useCallback, useEffect, useMemo, useRef, useState} from "react";
 import {
   ActivityIndicator,
   Alert,
@@ -27,10 +27,12 @@ import {
   Text,
   View,
 } from "react-native";
-import { Region } from "react-native-maps";
-import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
+import {Region} from "react-native-maps";
+import {SafeAreaView, useSafeAreaInsets} from "react-native-safe-area-context";
 
-function normalizeParam(value: string | string[] | undefined): string | undefined {
+function normalizeParam(
+  value: string | string[] | undefined,
+): string | undefined {
   if (Array.isArray(value)) return value[0];
   return value;
 }
@@ -55,7 +57,7 @@ export default function ViewOnMap() {
   const insets = useSafeAreaInsets();
   const socket = useSocket();
 
-  const { data: booking, isPending, error } = useBooking(bookingId ?? "");
+  const {data: booking, isPending, error} = useBooking(bookingId ?? "");
   const shareRoute = useShareRouteMutation();
 
   const clientId = useAppStore((s) => s.id);
@@ -103,7 +105,9 @@ export default function ViewOnMap() {
       conversationId: string;
     }) => {
       if (conversationId !== activeConversationId) return;
-      if (useAppStore.getState().activeChat?.conversationId === conversationId) {
+      if (
+        useAppStore.getState().activeChat?.conversationId === conversationId
+      ) {
         return;
       }
       setChatUnreadCount((n) => n + 1);
@@ -191,7 +195,7 @@ export default function ViewOnMap() {
 
   if (leavingTo) {
     return (
-      <View className="flex-1 justify-center items-center bg-white">
+      <View className="items-center justify-center flex-1 bg-white">
         <ActivityIndicator size="large" color="#FFA840" />
       </View>
     );
@@ -199,13 +203,13 @@ export default function ViewOnMap() {
 
   if (isPending || !bookingId)
     return (
-      <View className="flex-1 justify-center items-center">
+      <View className="items-center justify-center flex-1">
         <ActivityIndicator size="large" color="#FFA840" />
       </View>
     );
   if (error)
     return (
-      <View className="flex-1 justify-center items-center">
+      <View className="items-center justify-center flex-1">
         <Text className="text-lg font-semibold text-gray-500">
           {error.message}
         </Text>
@@ -226,7 +230,7 @@ export default function ViewOnMap() {
 
   return (
     <SafeAreaView
-      style={{ flex: 1, backgroundColor: "white" }}
+      style={{flex: 1, backgroundColor: "white"}}
       edges={["right", "bottom", "left"]}
     >
       <View className="relative flex-1">
@@ -244,12 +248,12 @@ export default function ViewOnMap() {
           driverQueue={booking.driverQueue}
         />
       </View>
-      <View className="absolute right-0 bottom-0 left-0">
+      <View className="absolute bottom-0 left-0 right-0">
         <View
-          className="gap-3 justify-center px-5 py-6 w-full bg-white rounded-t-3xl"
-          style={{ paddingBottom: insets.bottom + 15 }}
+          className="justify-center w-full gap-3 px-5 py-6 bg-white rounded-t-3xl"
+          style={{paddingBottom: insets.bottom + 15}}
         >
-          <View className="flex-row justify-center items-center px-4">
+          <View className="flex-row items-center justify-center px-4">
             <Pressable
               onPress={handleBack}
               className="absolute left-0 -top-1"
@@ -278,24 +282,21 @@ export default function ViewOnMap() {
             <Text className="mb-1 text-sm font-semibold text-gray-500">
               Driver
             </Text>
-            <View className="flex-row justify-between items-center">
-              <View className="flex-row gap-2 justify-center items-center">
-                {booking.driver.profilePictureUrl ? (
-                  <Pressable className="w-[44px] h-[44px] rounded-full overflow-hidden">
-                    <Image
-                      source={{ uri: booking.driver.profilePictureUrl }}
-                      style={{ width: "100%", height: "100%" }}
-                      contentFit="cover"
-                    />
-                  </Pressable>
-                ) : (
-                  <Ionicons name="person-circle" size={48} color="#F7931E" />
-                )}
-                <View>
-                  <Text className="text-lg font-semibold text-gray-800 capitalize">
+            <View className="flex-row items-center justify-between">
+              <View className="flex-row items-center flex-1 gap-2 mr-3">
+                <DriverPhotoPair
+                  profilePictureUrl={booking.driver.profilePictureUrl}
+                  plateImage={booking.driver.plateImage}
+                  size={booking.driver.plateImage ? 40 : 44}
+                />
+                <View className="flex-1">
+                  <Text
+                    className="text-lg font-semibold text-gray-800 capitalize"
+                    numberOfLines={1}
+                  >
                     {booking.driver.name}
                   </Text>
-                  <View className="flex-row gap-2 items-center">
+                  <View className="flex-row items-center gap-2">
                     <StarDisplay rating={booking.driver.rating} />
                     <Text className="text-sm font-semibold text-gray-600">
                       ({booking.driver.rating})
@@ -304,7 +305,7 @@ export default function ViewOnMap() {
                 </View>
               </View>
 
-              <View className="flex-row gap-6 mr-2">
+              <View className="flex-row gap-4 mr-2">
                 <Pressable
                   className="items-center active:scale-110"
                   hitSlop={20}
@@ -313,7 +314,7 @@ export default function ViewOnMap() {
                   <View className="relative">
                     <Ionicons
                       name="chatbubble-ellipses"
-                      size={28}
+                      size={24}
                       color="#F7931E"
                     />
                     {chatUnreadCount > 0 && (
@@ -324,7 +325,7 @@ export default function ViewOnMap() {
                       </View>
                     )}
                   </View>
-                  <Text className="text-gray-600">Chat</Text>
+                  <Text className="text-sm text-gray-600">Chat</Text>
                 </Pressable>
                 <Pressable
                   className="items-center active:scale-110"
@@ -337,22 +338,22 @@ export default function ViewOnMap() {
                     });
                   }}
                 >
-                  <Ionicons name="call" size={28} color="#F7931E" />
-                  <Text className="text-gray-600">Call</Text>
+                  <Ionicons name="call" size={24} color="#F7931E" />
+                  <Text className="text-sm text-gray-600">Call</Text>
                 </Pressable>
                 {canShareRoute && (
                   <Pressable
                     className="items-center active:scale-110"
                     hitSlop={20}
                     disabled={shareRoute.isPending}
-                    onPress={() => shareRoute.mutate({ bookingId })}
+                    onPress={() => shareRoute.mutate({bookingId})}
                   >
                     {shareRoute.isPending ? (
                       <ActivityIndicator size={28} color="#F7931E" />
                     ) : (
-                      <Ionicons name="share-social" size={28} color="#F7931E" />
+                      <Ionicons name="share-social" size={24} color="#F7931E" />
                     )}
-                    <Text className="text-gray-600">Share</Text>
+                    <Text className="text-sm text-gray-600">Share</Text>
                   </Pressable>
                 )}
               </View>

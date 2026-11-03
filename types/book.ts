@@ -150,6 +150,8 @@ export type Driver = {
   phoneNumber: string;
   /** Full plate, so the client can match it against the arriving vehicle */
   plateNumber?: string | null;
+  /** Close-up photo of the plate */
+  plateImage?: string | null;
   /** Up to 2 vehicle exterior photos */
   vehicleImages?: string[];
   /** Completed trips for this driver */
@@ -217,6 +219,10 @@ export type RequestedDriver = {
   name: string;
   rating: number;
   vehicleImage: string;
+  /** Full plate, so the client can match it against the arriving vehicle */
+  plateNumber?: string | null;
+  /** Close-up photo of the plate */
+  plateImage?: string;
   totalBookings: number;
   distance?: number;
   profilePicture: string;

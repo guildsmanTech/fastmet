@@ -1,3 +1,4 @@
+import DriverPhotoPair from "@/components/DriverPhotoPair";
 import ImageViewer from "@/components/ImageViewer";
 import StarDisplay from "@/components/StarDisplay";
 import {Driver} from "@/types/book";
@@ -31,18 +32,22 @@ export default function DriverProfileSheet({visible, driver, onClose}: Props) {
   );
 
   const profilePictureUrl = driver?.profilePictureUrl || "";
+  const plateImage = driver?.plateImage || "";
 
-  /** Profile first (when present), then vehicle photos — one swipeable gallery. */
+  /** Profile, plate, then vehicle photos (each when present) — one swipeable gallery. */
   const viewerSources = useMemo(() => {
     const urls = [
       ...(profilePictureUrl ? [profilePictureUrl] : []),
+      ...(plateImage ? [plateImage] : []),
       ...vehicleImages,
     ];
     return urls.map((uri) => ({uri}));
-  }, [profilePictureUrl, vehicleImages]);
+  }, [profilePictureUrl, plateImage, vehicleImages]);
 
   const profileViewerIndex = profilePictureUrl ? 0 : -1;
-  const vehicleViewerOffset = profilePictureUrl ? 1 : 0;
+  const plateViewerIndex = plateImage ? (profilePictureUrl ? 1 : 0) : -1;
+  const vehicleViewerOffset =
+    (profilePictureUrl ? 1 : 0) + (plateImage ? 1 : 0);
 
   const openViewer = (index: number) => {
     if (index < 0 || index >= viewerSources.length) return;
@@ -102,20 +107,16 @@ export default function DriverProfileSheet({visible, driver, onClose}: Props) {
                 contentContainerStyle={{paddingTop: 24, paddingBottom: 24}}
               >
                 <View className="items-center pb-6">
-                  {profilePictureUrl ? (
-                    <Pressable
-                      className="overflow-hidden w-28 h-28 rounded-full border-2 border-orange-100 active:opacity-90"
-                      onPress={() => openViewer(profileViewerIndex)}
-                    >
-                      <Image
-                        source={{uri: profilePictureUrl}}
-                        style={{width: "100%", height: "100%"}}
-                        contentFit="cover"
-                      />
-                    </Pressable>
-                  ) : (
-                    <Ionicons name="person-circle" size={112} color="#F7931E" />
-                  )}
+                  <DriverPhotoPair
+                    profilePictureUrl={profilePictureUrl}
+                    plateImage={plateImage}
+                    size={plateImage ? 104 : 112}
+                    onPressPhoto={(photo) =>
+                      openViewer(
+                        photo === "plate" ? plateViewerIndex : profileViewerIndex,
+                      )
+                    }
+                  />
                   <Text className="mt-4 text-2xl font-bold text-gray-900 capitalize">
                     {driver.name}
                   </Text>
