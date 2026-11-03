@@ -20,6 +20,10 @@ interface DriverLocationStore {
   clearDriverLocationCache: (bookingId?: string) => void;
 }
 
+// Entries are cleared when a booking ends, but not if it ended while the app
+// was closed. Drop those on load so the cache doesn't grow forever.
+const CACHE_MAX_AGE_MS = 24 * 60 * 60 * 1000;
+
 export const useDriverLocationStore = create<DriverLocationStore>()(
   persist(
     (set, get) => ({
@@ -52,6 +56,26 @@ export const useDriverLocationStore = create<DriverLocationStore>()(
     {
       name: "fastmet-driver-location-storage",
       storage: createJSONStorage(() => AsyncStorage),
+      merge: (persisted, current) => {
+        const saved =
+          (persisted as Partial<DriverLocationStore> | undefined)
+            ?.driverLocationByBooking ?? {};
+        const cutoff = Date.now() - CACHE_MAX_AGE_MS;
+        const fresh = Object.fromEntries(
+          Object.entries(saved).filter(
+            ([, entry]) =>
+              typeof entry?.timestamp === "number" && entry.timestamp >= cutoff,
+          ),
+        );
+        return {
+          ...current,
+          // Anything written before hydration finished is newer; keep it.
+          driverLocationByBooking: {
+            ...fresh,
+            ...current.driverLocationByBooking,
+          },
+        };
+      },
     },
   ),
 );

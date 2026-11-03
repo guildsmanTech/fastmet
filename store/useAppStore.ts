@@ -1,9 +1,8 @@
-import {UserAddress} from "@/types/user";
 import {create} from "zustand";
 import {persist} from "zustand/middleware";
 import {createSecureStorage} from "./secureStorage";
 import {AppUpdateSlice, createAppUpdateSlice} from "./slices/appUpdateSlice";
-import {ApprovalStatus, AuthSlice, createAuthSlice} from "./slices/authSlice";
+import {AuthSlice, createAuthSlice} from "./slices/authSlice";
 import {
   BookingTypeSlice,
   createBookingTypeSlice,
@@ -18,22 +17,6 @@ import {
 import {createLiveEtaSlice, LiveEtaSlice} from "./slices/liveEtaSlice";
 import {createVehicleSlice, VehicleSlice} from "./slices/vehicleSlice";
 
-type PersistedAuth = {
-  phoneNumber: string;
-  token: string | null;
-  refreshToken: string | null;
-  id: string | null;
-  registrationStep: number;
-  approvalStatus: ApprovalStatus;
-  name: string;
-  profilePictureUrl: string;
-  gender: "male" | "female" | null;
-  address: UserAddress;
-  preRegistered: boolean;
-  email: string | null;
-  dismissedSoftBuild: number | null;
-};
-
 export type AppStore = BookSlice &
   LoadingSlice &
   AuthSlice &
@@ -44,7 +27,23 @@ export type AppStore = BookSlice &
   LiveEtaSlice &
   AppUpdateSlice;
 
-const secureStorage = createSecureStorage<PersistedAuth>();
+/** The fields that survive an app restart. Add a field here and in `partialize`. */
+type PersistedState = Pick<
+  AppStore,
+  | "phoneNumber"
+  | "token"
+  | "refreshToken"
+  | "id"
+  | "registrationStep"
+  | "approvalStatus"
+  | "name"
+  | "profilePictureUrl"
+  | "gender"
+  | "address"
+  | "preRegistered"
+  | "email"
+  | "dismissedSoftBuild"
+>;
 
 export const useAppStore = create<AppStore>()(
   persist(
@@ -61,8 +60,8 @@ export const useAppStore = create<AppStore>()(
     }),
     {
       name: "fastmet-client-storage",
-      storage: secureStorage,
-      partialize: (state) => ({
+      storage: createSecureStorage<PersistedState>(["token", "refreshToken"]),
+      partialize: (state): PersistedState => ({
         phoneNumber: state.phoneNumber,
         token: state.token,
         refreshToken: state.refreshToken,
@@ -74,7 +73,7 @@ export const useAppStore = create<AppStore>()(
         gender: state.gender,
         address: state.address,
         preRegistered: state.preRegistered,
-        email: state.email ?? null,
+        email: state.email,
         dismissedSoftBuild: state.dismissedSoftBuild,
       }),
     },

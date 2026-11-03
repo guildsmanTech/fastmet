@@ -16,6 +16,9 @@ export default function MyProfile() {
   const profilePictureUrl = useAppStore((state) => state.profilePictureUrl);
   const gender = useAppStore((state) => state.gender);
   const address = useAppStore((state) => state.address);
+  const approvalStatus = useAppStore((state) => state.approvalStatus);
+  const preRegistered = useAppStore((state) => state.preRegistered);
+  const phoneNumber = useAppStore((state) => state.phoneNumber);
   const [viewerVisible, setViewerVisible] = useState(false);
   const options = [
     {
@@ -53,7 +56,7 @@ export default function MyProfile() {
             <Ionicons name="person-circle" size={120} color="#F7931E" />
           )}
 
-          {useAppStore.getState().approvalStatus === "approved" && (
+          {approvalStatus === "approved" && (
             <View
               className="absolute items-center justify-center bg-white rounded-full bottom-1 right-1"
               style={{width: 28, height: 28}}
@@ -73,10 +76,10 @@ export default function MyProfile() {
               <Ionicons name="female" size={20} color="#FFA840" />
             )}
           </View>
-          {useAppStore.getState().preRegistered && <PreRegBadge />}
+          {preRegistered && <PreRegBadge />}
 
           <Text className="text-base text-gray-400">
-            {formatPHNumber(useAppStore.getState().phoneNumber)}
+            {formatPHNumber(phoneNumber)}
           </Text>
           {address && (
             <View className="flex-row items-center gap-1">

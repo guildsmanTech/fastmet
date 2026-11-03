@@ -130,7 +130,7 @@ export default function SeeMoreModalDisplay({
           <View
             className={`p-5 rounded-2xl ${type === "Cancelled Booking" ? "bg-red-500" : "bg-lightPrimary"}`}
           >
-            <View className="flex-row justify-between items-center">
+            <View className="flex-row items-center justify-between">
               <View className="flex-1 pr-3">
                 <Text className="mb-1 text-sm text-white opacity-90">
                   Vehicle Type
@@ -164,107 +164,107 @@ export default function SeeMoreModalDisplay({
 
           {/* Driver Card */}
           {isActiveBooking(data) && data.driver?.name && (
-              <View className="px-4 py-3">
-                <Text className="mb-1 text-sm font-semibold text-gray-500">
-                  Driver
-                </Text>
-                <View className="flex-row justify-between items-center">
-                  <View className="flex-row gap-2 justify-center items-center flex-1 mr-2">
-                    <DriverPhotoPair
-                      profilePictureUrl={data.driver.profilePictureUrl}
-                      plateImage={data.driver.plateImage}
-                    />
-                    <View className="flex-1">
-                      <Text
-                        className="text-lg font-semibold text-gray-800 capitalize"
-                        numberOfLines={1}
-                      >
-                        {data.driver.name}
+            <View className="px-4 py-3">
+              <Text className="mb-1 text-sm font-semibold text-gray-500">
+                Driver
+              </Text>
+              <View className="flex-row items-center justify-between">
+                <View className="flex-row items-center justify-center flex-1 gap-2 mr-2">
+                  <DriverPhotoPair
+                    profilePictureUrl={data.driver.profilePictureUrl}
+                    plateImage={data.driver.plateImage}
+                  />
+                  <View className="flex-1">
+                    <Text
+                      className="text-lg font-semibold text-gray-800 capitalize"
+                      numberOfLines={1}
+                    >
+                      {data.driver.name}
+                    </Text>
+                    <View className="mt-0.5">
+                      <PlateNumberText plateNumber={data.driver.plateNumber} />
+                    </View>
+                    <View className="flex-row items-center gap-2">
+                      <StarDisplay rating={data.driver.rating} />
+                      <Text className="text-sm font-semibold text-gray-600">
+                        ({data.driver.rating})
                       </Text>
-                      <View className="flex-row gap-2 items-center">
-                        <StarDisplay rating={data.driver.rating} />
-                        <Text className="text-sm font-semibold text-gray-600">
-                          ({data.driver.rating})
+                    </View>
+                    {onPressDriverProfile && (
+                      <Pressable
+                        onPress={onPressDriverProfile}
+                        hitSlop={8}
+                        className="mt-1 active:opacity-80"
+                      >
+                        <Text className="text-xs font-medium text-lightPrimary">
+                          View profile
                         </Text>
-                      </View>
-                      <View className="mt-0.5">
-                        <PlateNumberText plateNumber={data.driver.plateNumber} />
-                      </View>
-                      {onPressDriverProfile && (
-                        <Pressable
-                          onPress={onPressDriverProfile}
-                          hitSlop={8}
-                          className="mt-1 active:opacity-80"
-                        >
-                          <Text className="text-xs font-medium text-lightPrimary">
-                            View profile
-                          </Text>
-                        </Pressable>
-                      )}
-                    </View>
+                      </Pressable>
+                    )}
                   </View>
+                </View>
 
-                  {data.status !== "cancelled" ? (
-                    <View className="flex-row gap-5">
-                      <Pressable
-                        className="items-center active:scale-110"
-                        hitSlop={20}
-                        onPress={() =>
-                          router.push({
-                            pathname: "/message",
-                            params: {
-                              conversationId: createConversationId(
-                                useAppStore.getState().id!,
-                                data.driver.id,
-                              ),
-                            },
-                          })
-                        }
-                      >
-                        <Ionicons
-                          name="chatbubble-ellipses"
-                          size={Platform.OS === "ios" ? 28 : 24}
-                          color="#F7931E"
-                        />
-                        <Text className="text-sm text-gray-600">Chat</Text>
-                      </Pressable>
-                      <Pressable
-                        className="items-center active:scale-110"
-                        onPress={() => {
-                          const phoneNumber = data.driver.phoneNumber;
-                          if (!phoneNumber) return;
-                          Linking.openURL(`tel:${phoneNumber}`).catch(() => {
-                            Alert.alert(
-                              "Unable to place call",
-                              "Please try again.",
-                            );
-                          });
-                        }}
-                      >
-                        <Ionicons
-                          name="call"
-                          size={Platform.OS === "ios" ? 28 : 24}
-                          color="#F7931E"
-                        />
-                        <Text className="text-sm text-gray-600">Call</Text>
-                      </Pressable>
-                    </View>
-                  ) : (
-                    <BookingReportAction
-                      canReport={canReport}
-                      reportStatus={data.clientReport?.status ?? null}
-                      onPressReport={() => {
-                        onClose();
+                {data.status !== "cancelled" ? (
+                  <View className="flex-row gap-5">
+                    <Pressable
+                      className="items-center active:scale-110"
+                      hitSlop={20}
+                      onPress={() =>
                         router.push({
-                          pathname: "/(drawer)/support/fileReport",
-                          params: {bookingId: data._id},
+                          pathname: "/message",
+                          params: {
+                            conversationId: createConversationId(
+                              useAppStore.getState().id!,
+                              data.driver.id,
+                            ),
+                          },
+                        })
+                      }
+                    >
+                      <Ionicons
+                        name="chatbubble-ellipses"
+                        size={Platform.OS === "ios" ? 28 : 24}
+                        color="#F7931E"
+                      />
+                      <Text className="text-sm text-gray-600">Chat</Text>
+                    </Pressable>
+                    <Pressable
+                      className="items-center active:scale-110"
+                      onPress={() => {
+                        const phoneNumber = data.driver.phoneNumber;
+                        if (!phoneNumber) return;
+                        Linking.openURL(`tel:${phoneNumber}`).catch(() => {
+                          Alert.alert(
+                            "Unable to place call",
+                            "Please try again.",
+                          );
                         });
                       }}
-                    />
-                  )}
-                </View>
+                    >
+                      <Ionicons
+                        name="call"
+                        size={Platform.OS === "ios" ? 28 : 24}
+                        color="#F7931E"
+                      />
+                      <Text className="text-sm text-gray-600">Call</Text>
+                    </Pressable>
+                  </View>
+                ) : (
+                  <BookingReportAction
+                    canReport={canReport}
+                    reportStatus={data.clientReport?.status ?? null}
+                    onPressReport={() => {
+                      onClose();
+                      router.push({
+                        pathname: "/(drawer)/support/fileReport",
+                        params: {bookingId: data._id},
+                      });
+                    }}
+                  />
+                )}
               </View>
-            )}
+            </View>
+          )}
 
           {/* Location Details */}
           <View className="p-5 bg-gray-50 rounded-2xl">
@@ -275,7 +275,7 @@ export default function SeeMoreModalDisplay({
             <LocationUI pickUp={data.pickUp} dropOff={data.dropOff} />
 
             {/* Distance */}
-            <View className="flex-row justify-between items-center p-3 mt-4 bg-white rounded-lg">
+            <View className="flex-row items-center justify-between p-3 mt-4 bg-white rounded-lg">
               <Text className="text-sm text-gray-600">Distance</Text>
               <Text className="text-lg font-bold text-lightPrimary">
                 {data.routeData.distance.toFixed(2)} km
@@ -283,7 +283,7 @@ export default function SeeMoreModalDisplay({
             </View>
 
             {/* Booking Type */}
-            <View className="flex-row justify-between items-center p-3 bg-white rounded-lg">
+            <View className="flex-row items-center justify-between p-3 bg-white rounded-lg">
               <Text className="text-sm font-semibold text-gray-600">
                 {data.bookingType.type === "schedule"
                   ? "Scheduled on"
@@ -361,7 +361,7 @@ export default function SeeMoreModalDisplay({
 
           {type === "Active Booking" && (
             <Pressable
-              className="flex-row gap-2 justify-center items-center py-3 mx-4 rounded-lg bg-lightPrimary active:bg-darkPrimary"
+              className="flex-row items-center justify-center gap-2 py-3 mx-4 rounded-lg bg-lightPrimary active:bg-darkPrimary"
               onPress={() => {
                 onClose();
                 router.push({
@@ -377,7 +377,7 @@ export default function SeeMoreModalDisplay({
 
           {type === "Request Booking" && data.requestedDrivers.length > 0 && (
             <Pressable
-              className="flex-row gap-2 justify-center items-center py-3 mx-4 rounded-lg bg-lightPrimary active:bg-darkPrimary"
+              className="flex-row items-center justify-center gap-2 py-3 mx-4 rounded-lg bg-lightPrimary active:bg-darkPrimary"
               onPress={() => onOpenDriverOffers?.()}
             >
               <Ionicons name="car-outline" size={22} color="#FFFFFF" />
@@ -386,7 +386,6 @@ export default function SeeMoreModalDisplay({
               </Text>
             </Pressable>
           )}
-
         </ScrollView>
       </View>
       <ImageViewer

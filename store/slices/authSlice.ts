@@ -1,6 +1,8 @@
 import {UserAddress} from "@/types/user";
 import {StateCreator} from "zustand";
+import type {ChatSlice} from "./chatSlice";
 import type {LiveEtaSlice} from "./liveEtaSlice";
+import type {NotificationSlice} from "./notificationSlice";
 import {useDriverLocationStore} from "../useDriverLocationStore";
 
 export type ApprovalStatus = "pending" | "approved" | "rejected";
@@ -26,7 +28,7 @@ export interface AuthSlice {
 }
 
 export const createAuthSlice: StateCreator<
-  AuthSlice & LiveEtaSlice,
+  AuthSlice & LiveEtaSlice & NotificationSlice & ChatSlice,
   [],
   [],
   AuthSlice
@@ -67,6 +69,11 @@ export const createAuthSlice: StateCreator<
       approvalStatus: "pending",
       profilePictureUrl: "",
       preRegistered: false,
+      // The next account on this device must not see these until refetched.
+      unreadNotificationCount: 0,
+      unreadAnnouncementCount: 0,
+      unreadConversationsCount: 0,
+      activeChat: null,
     });
   },
 });
