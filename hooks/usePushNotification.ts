@@ -7,7 +7,7 @@ import {
 import {handleNotificationEntry} from "@/utils/helpers/notificationRouting";
 import * as Notifications from "expo-notifications";
 import {useEffect, useRef, useState} from "react";
-import {AppState} from "react-native";
+import {AppState, Platform} from "react-native";
 import {useAuth} from "./useAuth";
 
 Notifications.setNotificationHandler({
@@ -21,7 +21,8 @@ Notifications.setNotificationHandler({
 
     return {
       shouldPlaySound: !suppressBanner,
-      shouldSetBadge: true,
+      // iOS: the app is open, and the icon badge is cleared on open (below).
+      shouldSetBadge: Platform.OS !== "ios",
       shouldShowBanner: !suppressBanner,
       shouldShowList: true,
     };
@@ -56,6 +57,19 @@ export function usePushNotifications() {
   );
   const responseListener = useRef<Notifications.EventSubscription | null>(null);
   const {isLoggedIn} = useAuth();
+
+  // iOS keeps the icon badge (pushes carry badge: 1) until the app clears it.
+  useEffect(() => {
+    if (Platform.OS !== "ios") return;
+    const clearBadge = () => {
+      Notifications.setBadgeCountAsync(0).catch(() => {});
+    };
+    clearBadge();
+    const sub = AppState.addEventListener("change", (state) => {
+      if (state === "active") clearBadge();
+    });
+    return () => sub.remove();
+  }, []);
 
   useEffect(() => {
     if (!isLoggedIn) return;

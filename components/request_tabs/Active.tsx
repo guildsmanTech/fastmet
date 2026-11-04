@@ -75,6 +75,14 @@ export default function ActiveRoute() {
 
   const activeBookings = data?.pages.flatMap((page) => page.bookings) ?? [];
 
+  const profileSheet = (
+    <DriverProfileSheet
+      visible={profileDriver !== null}
+      driver={profileDriver}
+      onClose={() => setProfileDriver(null)}
+    />
+  );
+
   return (
     <>
       <FlatList
@@ -137,14 +145,13 @@ export default function ActiveRoute() {
           type="Active Booking"
           data={selectedRequest}
           onPressDriverProfile={() => setProfileDriver(selectedRequest.driver)}
-        />
+        >
+          {/* Opens on top of the details; iOS can only show it from inside them. */}
+          {Platform.OS === "ios" && profileSheet}
+        </SeeMoreModalDisplay>
       )}
 
-      <DriverProfileSheet
-        visible={profileDriver !== null}
-        driver={profileDriver}
-        onClose={() => setProfileDriver(null)}
-      />
+      {Platform.OS !== "ios" && profileSheet}
     </>
   );
 }

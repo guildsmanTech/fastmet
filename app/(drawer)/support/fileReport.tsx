@@ -6,6 +6,7 @@ import {CategoryOption} from "@/types/report";
 import {openGallery, takePhoto} from "@/utils/helpers/imagePicker";
 import {formatLocation} from "@/utils/helpers/location";
 import {Ionicons} from "@expo/vector-icons";
+import {useHeaderHeight} from "@react-navigation/elements";
 import {useQuery} from "@tanstack/react-query";
 import {Image} from "expo-image";
 import {router, useLocalSearchParams} from "expo-router";
@@ -39,6 +40,7 @@ const CATEGORY_ICONS: Record<string, keyof typeof Ionicons.glyphMap> = {
 
 export default function FileReportScreen() {
   const {width: screenWidth} = useWindowDimensions();
+  const headerHeight = useHeaderHeight();
   const {reportWindowDays} = useBookingSettings();
   const {bookingId: bookingIdParam} = useLocalSearchParams<{
     bookingId?: string | string[];
@@ -223,6 +225,8 @@ export default function FileReportScreen() {
     <SafeAreaView className="flex-1 bg-gray-50" edges={["bottom"]}>
       <KeyboardAvoidingView
         behavior={Platform.OS === "ios" ? "padding" : undefined}
+        // It measures from below the screen header, so add the header back.
+        keyboardVerticalOffset={headerHeight}
         className="flex-1"
       >
         <ScrollView

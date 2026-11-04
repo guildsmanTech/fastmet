@@ -66,6 +66,13 @@ export async function isNotificationPermissionGranted(): Promise<boolean> {
 export async function shouldPromptForNotificationPermission(): Promise<boolean> {
   if (!Device.isDevice) return false;
 
+  // iOS: SecureStore (Keychain) outlives an uninstall but the permission
+  // doesn't, so ask the OS. It says "undetermined" only until it has asked.
+  if (Platform.OS === "ios") {
+    const {status} = await Notifications.getPermissionsAsync();
+    return status === "undetermined";
+  }
+
   const hasAsked = await getItemAsync(NOTIFICATION_PERMISSION_KEY);
   if (hasAsked) return false;
 

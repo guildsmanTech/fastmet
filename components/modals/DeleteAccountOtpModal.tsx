@@ -6,7 +6,9 @@ import axios from "axios";
 import {useEffect, useRef, useState} from "react";
 import {
   ActivityIndicator,
+  KeyboardAvoidingView,
   Modal,
+  Platform,
   Pressable,
   Text,
   TextInput,
@@ -170,134 +172,142 @@ export default function DeleteAccountOtpModal({
       animationType="fade"
       onRequestClose={handleClose}
     >
-      <View className="flex-1 justify-center items-center px-5 bg-black/50">
-        <View className="gap-4 p-6 w-full max-w-md bg-white rounded-2xl">
-          <Text className="text-xl font-bold text-center text-gray-800">
-            Verify to Delete Account
-          </Text>
-
-          <Text className="text-sm leading-5 text-center text-gray-600">
-            Enter the 6-digit code sent to{" "}
-            <Text className="font-semibold text-gray-800">
-              {formatPHNumber(phoneNumber)}
+      {/* iOS: lift the card above the number pad, which has no Done key. */}
+      <KeyboardAvoidingView
+        style={{flex: 1}}
+        behavior={Platform.OS === "ios" ? "padding" : undefined}
+      >
+        <View className="flex-1 justify-center items-center px-5 bg-black/50">
+          <View className="gap-4 p-6 w-full max-w-md bg-white rounded-2xl">
+            <Text className="text-xl font-bold text-center text-gray-800">
+              Verify to Delete Account
             </Text>
-          </Text>
 
-          <View className="flex-row gap-1 justify-center items-center">
-            <Ionicons
-              name="time-outline"
-              size={14}
-              color={otpExpired ? "#DC2626" : "#6B7280"}
-            />
-            {otpExpired ? (
-              <Text className="text-xs font-medium text-red-600">
-                Code expired — please resend
+            <Text className="text-sm leading-5 text-center text-gray-600">
+              Enter the 6-digit code sent to{" "}
+              <Text className="font-semibold text-gray-800">
+                {formatPHNumber(phoneNumber)}
               </Text>
-            ) : (
-              <View className="flex-row gap-1 items-center">
-                <Text className="text-xs text-gray-500">Expires in</Text>
-                <Countdown
-                  key={otpTimerKey}
-                  seconds={OTP_VALIDITY_SECONDS}
-                  onExpire={() => setOtpExpired(true)}
-                  className="text-xs font-medium text-gray-500"
-                />
-              </View>
-            )}
-          </View>
+            </Text>
 
-          <View className="flex-row justify-between mb-4 w-full">
-            {otp.map((digit, index) => (
-              <TextInput
-                key={index}
-                ref={(ref: TextInput | null) => {
-                  inputRefs.current[index] = ref;
-                }}
-                className={`w-12 h-14 rounded-2xl text-center text-xl font-bold border-2
-                  ${digit ? "bg-orange-100 border-darkPrimary" : "bg-white border-gray-300"}
-                  ${error ? "border-red-500" : ""}
-                  ${isLocked || otpExpired ? "opacity-40" : ""}
-                `}
-                value={digit}
-                onChangeText={(value) => handleChange(value, index)}
-                onKeyPress={(e) => handleKeyPress(e, index)}
-                keyboardType="number-pad"
-                maxLength={6}
-                selectTextOnFocus
-                editable={!loading && !isLocked && !otpExpired}
-                autoFocus={index === 0}
+            <View className="flex-row gap-1 justify-center items-center">
+              <Ionicons
+                name="time-outline"
+                size={14}
+                color={otpExpired ? "#DC2626" : "#6B7280"}
               />
-            ))}
-          </View>
-          {error ? (
-            <Text className="text-xs text-center text-red-500">{error}</Text>
-          ) : null}
+              {otpExpired ? (
+                <Text className="text-xs font-medium text-red-600">
+                  Code expired — please resend
+                </Text>
+              ) : (
+                <View className="flex-row gap-1 items-center">
+                  <Text className="text-xs text-gray-500">Expires in</Text>
+                  <Countdown
+                    key={otpTimerKey}
+                    seconds={OTP_VALIDITY_SECONDS}
+                    onExpire={() => setOtpExpired(true)}
+                    className="text-xs font-medium text-gray-500"
+                  />
+                </View>
+              )}
+            </View>
 
-          <Pressable
-            disabled={
-              otp.join("").length < 6 ||
-              isVerifying ||
-              isLocked ||
-              otpExpired ||
-              loading
-            }
-            onPress={() => handleVerify()}
-            className={`items-center py-3.5 rounded-lg ${
-              otp.join("").length === 6 && !isLocked && !otpExpired
-                ? "bg-red-600 active:bg-red-700"
-                : "bg-red-300"
-            }`}
-          >
-            {isVerifying || loading ? (
-              <ActivityIndicator color="#fff" />
-            ) : (
-              <Text className="text-base font-bold text-white">
-                Verify & Delete
-              </Text>
-            )}
-          </Pressable>
-
-          <View className="items-center">
-            <Text className="mb-1 text-sm text-gray-500">
-              Didn&apos;t receive the code?
-            </Text>
-            {canResend ? (
-              <Pressable
-                disabled={isResending || loading}
-                onPress={handleResend}
-              >
-                {isResending ? (
-                  <ActivityIndicator size="small" color="#DC2626" />
-                ) : (
-                  <Text className="text-sm font-semibold text-red-600">
-                    Resend Code
-                  </Text>
-                )}
-              </Pressable>
-            ) : (
-              <View className="flex-row gap-1">
-                <Text className="text-sm text-gray-400">Resend in</Text>
-                <Countdown
-                  key={resendTimerKey}
-                  seconds={RESEND_COOLDOWN_SECONDS}
-                  onExpire={() => setCanResend(true)}
-                  className="text-sm text-gray-400"
+            <View className="flex-row justify-between mb-4 w-full">
+              {otp.map((digit, index) => (
+                <TextInput
+                  key={index}
+                  ref={(ref: TextInput | null) => {
+                    inputRefs.current[index] = ref;
+                  }}
+                  className={`w-12 h-14 rounded-2xl text-center text-xl font-bold border-2
+                    ${digit ? "bg-orange-100 border-darkPrimary" : "bg-white border-gray-300"}
+                    ${error ? "border-red-500" : ""}
+                    ${isLocked || otpExpired ? "opacity-40" : ""}
+                  `}
+                  value={digit}
+                  onChangeText={(value) => handleChange(value, index)}
+                  onKeyPress={(e) => handleKeyPress(e, index)}
+                  keyboardType="number-pad"
+                  // iOS offers the code from Messages; the paste path spreads it.
+                  textContentType={index === 0 ? "oneTimeCode" : undefined}
+                  maxLength={6}
+                  selectTextOnFocus
+                  editable={!loading && !isLocked && !otpExpired}
+                  autoFocus={index === 0}
                 />
-              </View>
-            )}
-          </View>
+              ))}
+            </View>
+            {error ? (
+              <Text className="text-xs text-center text-red-500">{error}</Text>
+            ) : null}
 
-          <Pressable
-            disabled={loading}
-            onPress={handleClose}
-            className="items-center py-3"
-          >
-            <Text className="text-base font-semibold text-gray-600">
-              Cancel
-            </Text>
-          </Pressable>
+            <Pressable
+              disabled={
+                otp.join("").length < 6 ||
+                isVerifying ||
+                isLocked ||
+                otpExpired ||
+                loading
+              }
+              onPress={() => handleVerify()}
+              className={`items-center py-3.5 rounded-lg ${
+                otp.join("").length === 6 && !isLocked && !otpExpired
+                  ? "bg-red-600 active:bg-red-700"
+                  : "bg-red-300"
+              }`}
+            >
+              {isVerifying || loading ? (
+                <ActivityIndicator color="#fff" />
+              ) : (
+                <Text className="text-base font-bold text-white">
+                  Verify & Delete
+                </Text>
+              )}
+            </Pressable>
+
+            <View className="items-center">
+              <Text className="mb-1 text-sm text-gray-500">
+                Didn&apos;t receive the code?
+              </Text>
+              {canResend ? (
+                <Pressable
+                  disabled={isResending || loading}
+                  onPress={handleResend}
+                >
+                  {isResending ? (
+                    <ActivityIndicator size="small" color="#DC2626" />
+                  ) : (
+                    <Text className="text-sm font-semibold text-red-600">
+                      Resend Code
+                    </Text>
+                  )}
+                </Pressable>
+              ) : (
+                <View className="flex-row gap-1">
+                  <Text className="text-sm text-gray-400">Resend in</Text>
+                  <Countdown
+                    key={resendTimerKey}
+                    seconds={RESEND_COOLDOWN_SECONDS}
+                    onExpire={() => setCanResend(true)}
+                    className="text-sm text-gray-400"
+                  />
+                </View>
+              )}
+            </View>
+
+            <Pressable
+              disabled={loading}
+              onPress={handleClose}
+              className="items-center py-3"
+            >
+              <Text className="text-base font-semibold text-gray-600">
+                Cancel
+              </Text>
+            </Pressable>
+          </View>
         </View>
-      </View>
+      </KeyboardAvoidingView>
     </Modal>
   );
 }

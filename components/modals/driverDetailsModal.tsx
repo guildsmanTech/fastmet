@@ -18,6 +18,7 @@ function DriverDetailsModal({
   acceptDriver,
   rejectDriver,
   showAvailability = false,
+  onDismiss,
 }: {
   isModalOpen: boolean;
   driver: RequestedDriver;
@@ -26,6 +27,8 @@ function DriverDetailsModal({
   rejectDriver?: () => void;
   /** ASAP offers only: show what else the driver is handling. */
   showAvailability?: boolean;
+  /** iOS only: called once the modal has fully closed. */
+  onDismiss?: () => void;
 }) {
   const inset = useSafeAreaInsets();
   const [viewerIndex, setViewerIndex] = useState<number | null>(null);
@@ -42,6 +45,18 @@ function DriverDetailsModal({
     if (index >= 0) setViewerIndex(index);
   };
 
+  // Mount only while open so imageIndex is initial-only (no swipe flicker).
+  const viewer =
+    viewerIndex !== null && gallery.length > 0 ? (
+      <ImageViewer
+        images={gallery.map((uri) => ({uri}))}
+        imageIndex={viewerIndex}
+        visible
+        onRequestClose={() => setViewerIndex(null)}
+        showCounter={gallery.length > 1}
+      />
+    ) : null;
+
   return (
     <>
       <Modal
@@ -49,6 +64,7 @@ function DriverDetailsModal({
         animationType="slide"
         transparent={true}
         onRequestClose={handleCloseModal}
+        onDismiss={onDismiss}
       >
         <View className="justify-end flex-1 bg-black/50">
           <View className="max-h-[85%] rounded-t-3xl bg-white">
@@ -184,18 +200,11 @@ function DriverDetailsModal({
             </ScrollView>
           </View>
         </View>
+        {/* The viewer is a Modal too; iOS can only show it from inside this one. */}
+        {Platform.OS === "ios" && viewer}
       </Modal>
 
-      {/* Mount only while open so imageIndex is initial-only (no swipe flicker). */}
-      {viewerIndex !== null && gallery.length > 0 && (
-        <ImageViewer
-          images={gallery.map((uri) => ({uri}))}
-          imageIndex={viewerIndex}
-          visible
-          onRequestClose={() => setViewerIndex(null)}
-          showCounter={gallery.length > 1}
-        />
-      )}
+      {Platform.OS !== "ios" && viewer}
     </>
   );
 }

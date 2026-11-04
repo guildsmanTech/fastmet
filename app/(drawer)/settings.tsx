@@ -9,6 +9,7 @@ import DeleteAccountOtpModal from "@/components/modals/DeleteAccountOtpModal";
 import LogoutModal from "@/components/modals/logoutModal";
 import NotLoggedIn from "@/components/notLoggedIn";
 import {getExpoPushToken, savePushTokenToBackend} from "@/hooks/pushToken";
+import {useAfterModalDismiss} from "@/hooks/useAfterModalDismiss";
 import {useAuth} from "@/hooks/useAuth";
 import {useDrawerFallbackBack} from "@/hooks/useDrawerFallbackBack";
 import api, {performLogout} from "@/lib/axios";
@@ -52,6 +53,8 @@ const Settings = () => {
   const [showOtpModal, setShowOtpModal] = useState(false);
   const [otpSending, setOtpSending] = useState(false);
   const phoneNumber = useAppStore((s) => s.phoneNumber);
+  // The code modal replaces the delete modal; on iOS it opens once that one is gone.
+  const deleteToOtp = useAfterModalDismiss();
 
   useEffect(() => {
     isLoggedInRef.current = isLoggedIn;
@@ -331,7 +334,7 @@ const Settings = () => {
       setOtpSending(true);
       await sendOTPAccountDeletion();
       setShowDeleteModal(false);
-      setShowOtpModal(true);
+      deleteToOtp.after(() => setShowOtpModal(true));
     } catch (error: any) {
       console.error("Error sending deletion OTP:", error);
       Toast.show({
@@ -494,6 +497,7 @@ const Settings = () => {
         setIsOpen={setShowDeleteModal}
         onConfirm={handleSendDeletionOtp}
         loading={otpSending}
+        onDismiss={deleteToOtp.onDismiss}
       />
       <DeleteAccountOtpModal
         isOpen={showOtpModal}

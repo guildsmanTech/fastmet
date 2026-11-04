@@ -1,3 +1,4 @@
+import {useAfterModalDismiss} from "@/hooks/useAfterModalDismiss";
 import useSeeMoreDetails from "@/hooks/useSeeMoreDetails";
 import {queryClient} from "@/lib/queryClient";
 import {useRescheduleBookingMutation} from "@/mutations/booking";
@@ -43,6 +44,14 @@ export default function RequestRoute() {
   const [selectedDriver, setSelectedDriver] = useState<RequestedDriver | null>(
     null,
   );
+  // iOS shows one of these sheets at a time (see useAfterModalDismiss): the
+  // offers list steps aside while a driver's details open, and comes back
+  // once they have closed. The two flags only ever turn on on iOS.
+  const seeMoreToOffers = useAfterModalDismiss();
+  const offersToDetails = useAfterModalDismiss();
+  const detailsToOffers = useAfterModalDismiss();
+  const [offersSteppedAside, setOffersSteppedAside] = useState(false);
+  const [detailsClosing, setDetailsClosing] = useState(false);
   const [selectedFilters, setSelectedFilters] = useState([
     "PENDING",
     "SCHEDULED",
@@ -159,6 +168,37 @@ export default function RequestRoute() {
   // Left mid-request: don't leave the loading modal up.
   useEffect(() => () => void finishAwait(), [finishAwait]);
 
+  const openDriversList = useCallback(
+    (bookingId: string) => {
+      offersToDetails.cancel();
+      detailsToOffers.cancel();
+      setOffersSteppedAside(false);
+      setDetailsClosing(false);
+      setSelectedDriver(null);
+      setDriversModalBookingId(bookingId);
+    },
+    [offersToDetails, detailsToOffers],
+  );
+
+  const openDriverDetails = useCallback(
+    (driver: RequestedDriver) => {
+      if (Platform.OS === "ios") setOffersSteppedAside(true);
+      offersToDetails.after(() => {
+        setOffersSteppedAside(false);
+        setSelectedDriver(driver);
+      });
+    },
+    [offersToDetails],
+  );
+
+  const closeDriverDetails = useCallback(() => {
+    if (Platform.OS === "ios") setDetailsClosing(true);
+    detailsToOffers.after(() => {
+      setDetailsClosing(false);
+      setSelectedDriver(null);
+    });
+  }, [detailsToOffers]);
+
   const handleCancelBook = () => {
     if (!selectedId) return;
     startAwait();
@@ -214,13 +254,22 @@ export default function RequestRoute() {
       },
     );
 
-    setSelectedDriver(null);
-  }, [selectedDriver?.bookingId, selectedDriver?.id, socket]);
+    closeDriverDetails();
+  }, [
+    selectedDriver?.bookingId,
+    selectedDriver?.id,
+    socket,
+    closeDriverDetails,
+  ]);
 
   const closeDriversModal = useCallback(() => {
+    offersToDetails.cancel();
+    detailsToOffers.cancel();
+    setOffersSteppedAside(false);
+    setDetailsClosing(false);
     setDriversModalBookingId(null);
     setSelectedDriver(null);
-  }, []);
+  }, [offersToDetails, detailsToOffers]);
 
   useEffect(() => {
     // Caches are refreshed by the global `bookingCancelled` handler; this only
@@ -422,10 +471,7 @@ export default function RequestRoute() {
               }}
               onPressSeeMore={() => handleSeeMorePress(item)}
               driverOffers={item.requestedDrivers}
-              onOpenDrivers={() => {
-                setSelectedDriver(null);
-                setDriversModalBookingId(item._id);
-              }}
+              onOpenDrivers={() => openDriversList(item._id)}
             />
           );
         }}
@@ -464,10 +510,11 @@ export default function RequestRoute() {
             selectedRequest
           }
           onOpenDriverOffers={() => {
+            const bookingId = selectedRequest._id;
             setModalVisible(false);
-            setSelectedDriver(null);
-            setDriversModalBookingId(selectedRequest._id);
+            seeMoreToOffers.after(() => openDriversList(bookingId));
           }}
+          onDismiss={seeMoreToOffers.onDismiss}
         />
       )}
 
@@ -535,11 +582,16 @@ export default function RequestRoute() {
       />
 
       <DriversListModal
-        visible={driversModalBookingId !== null && selectedDriver === null}
+        visible={
+          driversModalBookingId !== null &&
+          selectedDriver === null &&
+          !offersSteppedAside
+        }
         drivers={driversForModal}
         onClose={closeDriversModal}
+        onDismiss={offersToDetails.onDismiss}
         onSelectDriver={(driver) =>
-          setSelectedDriver({
+          openDriverDetails({
             ...driver,
             bookingId: driver.bookingId ?? driversModalBookingId ?? undefined,
           })
@@ -548,9 +600,10 @@ export default function RequestRoute() {
 
       {selectedDriver && (
         <DriverDetailsModal
-          isModalOpen
+          isModalOpen={!detailsClosing}
           driver={selectedDriver}
-          handleCloseModal={() => setSelectedDriver(null)}
+          handleCloseModal={closeDriverDetails}
+          onDismiss={detailsToOffers.onDismiss}
           acceptDriver={acceptDriver}
           rejectDriver={rejectDriver}
         />
@@ -906,11 +959,14 @@ const DriversListModal = ({
   visible,
   drivers,
   onClose,
+  onDismiss,
   onSelectDriver,
 }: {
   visible: boolean;
   drivers: RequestedDriver[];
   onClose: () => void;
+  /** iOS only: called once the modal has fully closed. */
+  onDismiss?: () => void;
   onSelectDriver: (driver: RequestedDriver) => void;
 }) => {
   const inset = useSafeAreaInsets();
@@ -921,6 +977,7 @@ const DriversListModal = ({
       animationType="slide"
       transparent
       onRequestClose={onClose}
+      onDismiss={onDismiss}
     >
       <View className="flex-1">
         <Pressable

@@ -6,14 +6,19 @@ import {
   StyleSheet,
 } from "react-native";
 
-const CustomKeyAvoidingView: FC<{ children: React.ReactNode; ref?: any }> = ({
-  children,
-  ref,
-}) => {
+const CustomKeyAvoidingView: FC<{
+  children: React.ReactNode;
+  ref?: any;
+  /** iOS only: height of what sits above this view, e.g. the screen header. */
+  keyboardVerticalOffset?: number;
+}> = ({ children, ref, keyboardVerticalOffset = 0 }) => {
   return (
     <KeyboardAvoidingView
       style={styles.container}
       behavior={Platform.OS === "ios" ? "padding" : "height"}
+      keyboardVerticalOffset={
+        Platform.OS === "ios" ? keyboardVerticalOffset : 0
+      }
     >
       <ScrollView
         ref={ref}

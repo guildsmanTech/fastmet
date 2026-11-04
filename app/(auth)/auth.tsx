@@ -60,6 +60,23 @@ const Auth = () => {
 
   return (
     <SafeAreaView className="flex-1 bg-white">
+      {/* iOS has no hardware back button, and after a logout there's no
+          screen behind this one to swipe back to. */}
+      {Platform.OS === "ios" && (
+        <View className="flex-row px-4 pt-2">
+          <Pressable
+            onPress={() => {
+              if (router.canGoBack()) router.back();
+              else router.replace("/(drawer)/book");
+            }}
+            hitSlop={12}
+            accessibilityRole="button"
+            accessibilityLabel="Back"
+          >
+            <Ionicons name="chevron-back" size={32} color="#FFA840" />
+          </Pressable>
+        </View>
+      )}
       <CustomKeyAvoidingView>
         <View className="justify-center flex-1 gap-10 px-6 pt-6">
           <LogoWithText />

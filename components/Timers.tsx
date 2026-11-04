@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { Text, TextStyle, View } from "react-native";
+import { AppState, Text, TextStyle, View } from "react-native";
 
 // ✅ Separate Timer Component - Counts down then goes negative
 interface TimerDisplayProps {
@@ -87,6 +87,9 @@ export function Countdown({
   className,
 }: CountdownProps) {
   const [remaining, setRemaining] = useState(seconds);
+  // Counts down to a deadline instead of counting ticks: JS timers stop while
+  // the app is in the background (e.g. while reading the code in Messages).
+  const [endAt, setEndAt] = useState(() => Date.now() + seconds * 1000);
   const onExpireRef = useRef(onExpire);
   const expiredRef = useRef(false);
 
@@ -96,19 +99,25 @@ export function Countdown({
 
   useEffect(() => {
     setRemaining(seconds);
+    setEndAt(Date.now() + seconds * 1000);
     expiredRef.current = false;
   }, [seconds]);
 
-  // Tick interval (pure state updates only)
+  // Tick interval (pure state updates only); catch up when back in the app.
   useEffect(() => {
-    if (remaining <= 0) return;
+    const tick = () =>
+      setRemaining(Math.max(0, Math.ceil((endAt - Date.now()) / 1000)));
 
-    const interval = setInterval(() => {
-      setRemaining((prev) => Math.max(prev - 1, 0));
-    }, 1000);
+    const interval = setInterval(tick, 1000);
+    const sub = AppState.addEventListener("change", (state) => {
+      if (state === "active") tick();
+    });
 
-    return () => clearInterval(interval);
-  }, [remaining]);
+    return () => {
+      clearInterval(interval);
+      sub.remove();
+    };
+  }, [endAt]);
 
   // Side effect when timer expires
   useEffect(() => {

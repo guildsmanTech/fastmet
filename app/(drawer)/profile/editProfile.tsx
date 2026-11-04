@@ -13,6 +13,7 @@ import {
 import {openGallery} from "@/utils/helpers/imagePicker";
 import {validateForm} from "@/utils/helpers/validateForm";
 import {Ionicons} from "@expo/vector-icons";
+import {useHeaderHeight} from "@react-navigation/elements";
 import {Image} from "expo-image";
 import {router, useFocusEffect} from "expo-router";
 import React, {useCallback, useEffect, useRef, useState} from "react";
@@ -36,6 +37,7 @@ const EditProfile = () => {
   const allowedDomains = useAllowedDomains();
 
   const inset = useSafeAreaInsets();
+  const headerHeight = useHeaderHeight();
 
   const numRef = useRef<TextInput>(null);
   const scrollRef = useRef<ScrollView>(null);
@@ -287,7 +289,10 @@ const EditProfile = () => {
 
   return (
     <SafeAreaView style={{flex: 1, backgroundColor: "#fff"}} edges={["bottom"]}>
-      <CustomKeyAvoidingView ref={scrollRef}>
+      <CustomKeyAvoidingView
+        ref={scrollRef}
+        keyboardVerticalOffset={headerHeight}
+      >
         <View
           className="flex-1 gap-6 px-6 pt-6"
           style={{paddingBottom: bottomPadding}}

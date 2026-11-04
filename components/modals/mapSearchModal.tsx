@@ -1,4 +1,5 @@
 import { fetchRoadPoint } from "@/api/pricing";
+import { iosToastTopOffset, toastConfig } from "@/config/toastConfig";
 import { useShake } from "@/hooks/useShakeAnimation";
 import { useAppStore } from "@/store/useAppStore";
 import { LocationDetails } from "@/types/book";
@@ -33,6 +34,7 @@ import {
 import { Place } from "react-native-google-places-textinput";
 import MapView, { Region } from "react-native-maps";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import Toast from "react-native-toast-message";
 import MapPinStepView from "./(search-modal)/MapPinStepView";
 import OffRoadWarningModal from "./(search-modal)/OffRoadWarningModal";
 import PickupCoverageModal from "./(search-modal)/PickupCoverageModal";
@@ -108,7 +110,14 @@ function showValidationError(message: string) {
   if (Platform.OS === "android") {
     ToastAndroid.showWithGravity(message, ToastAndroid.LONG, ToastAndroid.TOP);
   } else {
-    Alert.alert("Not Available", message);
+    // Non-blocking, like Android's toast (an Alert here fired after every pin
+    // drag outside the area). Drawn by the <Toast /> inside this modal.
+    Toast.show({
+      type: "error",
+      text1: "Not Available",
+      text2: message,
+      position: "top",
+    });
   }
 }
 
@@ -763,6 +772,12 @@ const SearchModal: React.FC<SearchModalProps> = ({ visible, onClose, type }) => 
           visible={showCoverage}
           onClose={() => setShowCoverage(false)}
         />
+      )}
+
+      {/* iOS draws the app's root toast behind this modal. The last mounted
+          <Toast /> takes Toast.show calls, so toasts show here while it's open. */}
+      {Platform.OS === "ios" && (
+        <Toast config={toastConfig} topOffset={iosToastTopOffset} />
       )}
     </Modal>
   );

@@ -56,6 +56,9 @@ const BookSheet = ({
   const [selectTimeModalVisible, setSelectTimeModalVisible] = useState(false);
   const [tollModalVisible, setTollModalVisible] = useState(false);
   const [tollPopoverVisible, setTollPopoverVisible] = useState(false);
+  // The popover is itself a Modal; iOS can't open the toll Modal until it has
+  // closed (facebook/react-native#50152), so iOS opens it from onCloseComplete.
+  const openTollAfterPopover = useRef(false);
 
   const bookingType = useAppStore((state) => state.bookingType);
   const selectedVehicle = useAppStore((state) => state.selectedVehicle);
@@ -398,6 +401,11 @@ const BookSheet = ({
                   <Popover
                     isVisible={tollPopoverVisible}
                     onRequestClose={() => setTollPopoverVisible(false)}
+                    onCloseComplete={() => {
+                      if (!openTollAfterPopover.current) return;
+                      openTollAfterPopover.current = false;
+                      setTollModalVisible(true);
+                    }}
                     placement={PopoverPlacement.TOP}
                     from={
                       <Pressable
@@ -426,7 +434,11 @@ const BookSheet = ({
                         <Pressable
                           onPress={() => {
                             setTollPopoverVisible(false);
-                            setTollModalVisible(true);
+                            if (Platform.OS === "ios") {
+                              openTollAfterPopover.current = true;
+                            } else {
+                              setTollModalVisible(true);
+                            }
                           }}
                           hitSlop={8}
                           className="flex-row self-start items-center gap-1 px-2.5 py-0.5 rounded-full bg-blue-50 border border-blue-200 active:bg-blue-100"

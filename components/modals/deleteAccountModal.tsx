@@ -33,6 +33,8 @@ type Props = {
   setIsOpen: (open: boolean) => void;
   onConfirm: () => Promise<void> | void;
   loading?: boolean;
+  /** iOS only: called once the modal has fully closed. */
+  onDismiss?: () => void;
 };
 
 export default function DeleteAccountModal({
@@ -40,6 +42,7 @@ export default function DeleteAccountModal({
   setIsOpen,
   onConfirm,
   loading = false,
+  onDismiss,
 }: Props) {
   const [confirmText, setConfirmText] = useState("");
   const [view, setView] = useState<"confirm" | "info">("confirm");
@@ -59,6 +62,7 @@ export default function DeleteAccountModal({
       statusBarTranslucent
       transparent
       animationType="fade"
+      onDismiss={onDismiss}
       onRequestClose={() => {
         if (loading) return;
         if (view === "info") {

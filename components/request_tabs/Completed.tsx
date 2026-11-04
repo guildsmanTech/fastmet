@@ -12,7 +12,7 @@ import { formatLocation } from "@/utils/helpers/location";
 import { Ionicons } from "@expo/vector-icons";
 import { Image } from "expo-image";
 import { router } from "expo-router";
-import { useEffect, useMemo, useState } from "react";
+import { type ReactNode, useEffect, useMemo, useState } from "react";
 import {
   ActivityIndicator,
   FlatList,
@@ -78,6 +78,14 @@ export default function CompletedRoute({ count }: { count: number }) {
     );
 
   const completedBookings = data?.pages.flatMap((page) => page.bookings) ?? [];
+
+  const profileSheet = (
+    <DriverProfileSheet
+      visible={profileDriver !== null}
+      driver={profileDriver}
+      onClose={() => setProfileDriver(null)}
+    />
+  );
 
   return (
     <>
@@ -158,14 +166,13 @@ export default function CompletedRoute({ count }: { count: number }) {
           data={selectedRequest}
           isAccepted={true}
           onPressDriverProfile={() => setProfileDriver(selectedRequest.driver)}
-        />
+        >
+          {/* Opens on top of the details; iOS can only show it from inside them. */}
+          {Platform.OS === "ios" && profileSheet}
+        </SeeMoreModal>
       )}
 
-      <DriverProfileSheet
-        visible={profileDriver !== null}
-        driver={profileDriver}
-        onClose={() => setProfileDriver(null)}
-      />
+      {Platform.OS !== "ios" && profileSheet}
     </>
   );
 }
@@ -341,12 +348,15 @@ function SeeMoreModal({
   onClose,
   data,
   onPressDriverProfile,
+  children,
 }: {
   visible: boolean;
   onClose: () => void;
   data: CompletedBooking;
   isAccepted: boolean;
   onPressDriverProfile?: () => void;
+  /** Modals opened on top of this one (iOS can only show them from inside it). */
+  children?: ReactNode;
 }) {
   const insets = useSafeAreaInsets();
   const { reportWindowDays } = useBookingSettings();
@@ -818,6 +828,7 @@ function SeeMoreModal({
         visible={isImageViewVisible}
         onRequestClose={() => setIsImageViewVisible(false)}
       />
+      {children}
     </Modal>
   );
 }

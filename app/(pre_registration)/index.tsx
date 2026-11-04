@@ -1,5 +1,5 @@
 import React, {useState} from "react";
-import {ActivityIndicator, StyleSheet, View} from "react-native";
+import {ActivityIndicator, Platform, StyleSheet, View} from "react-native";
 import {useSafeAreaInsets} from "react-native-safe-area-context";
 import {WebView} from "react-native-webview";
 
@@ -38,7 +38,12 @@ export default function UserPreRegistrationScreen() {
           true;
         `}
         onLoadEnd={() => setLoading(false)}
-        onShouldStartLoadWithRequest={(request) => request.url === URL}
+        onShouldStartLoadWithRequest={(request) =>
+          request.url === URL ||
+          // iOS also asks for iframe loads (the form's reCAPTCHA); they can't
+          // move the user to another page.
+          (Platform.OS === "ios" && request.isTopFrame === false)
+        }
         setSupportMultipleWindows={false}
         onOpenWindow={() => {}}
         originWhitelist={["https://*"]}

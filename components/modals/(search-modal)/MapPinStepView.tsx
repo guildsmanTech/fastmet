@@ -90,7 +90,9 @@ const MapPinStepView: React.FC<MapPinStepViewProps> = ({
           onChangeText={setAdditionalDetails}
           placeholder="e.g. In front of Jollibee or near gate 3"
           placeholderTextColor="#9CA3AF"
-          className="p-3 text-base text-gray-800 bg-white rounded-xl border border-gray-200"
+          multiline
+          textAlignVertical="top"
+          className="p-3 max-h-28 text-base text-gray-800 bg-white rounded-xl border border-gray-200"
         />
         <Text className="mt-2 text-sm text-gray-500" numberOfLines={2}>
           {pinMoved

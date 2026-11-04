@@ -15,6 +15,10 @@ export const openGallery = async () => {
       mediaTypes: ["images"],
       allowsEditing: false,
       quality: 1,
+      // iOS only: hand over JPEG rather than the original HEIC, which the
+      // server's image processing can't read.
+      preferredAssetRepresentationMode:
+        ImagePicker.UIImagePickerPreferredAssetRepresentationMode.Compatible,
     });
   } catch (error) {
     console.error("Gallery pick failed:", error);

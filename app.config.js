@@ -3,6 +3,11 @@ const isPreview = process.env.APP_VARIANT === "preview";
 const CAMERA_PERMISSION_TEXT =
   "FastMet uses your camera to take photos, scan your driver's QR code, and verify your identity with a live face scan.";
 
+// The app only asks for location while in use. The "Always" keys are set too
+// because expo-location adds a generic default for them otherwise.
+const LOCATION_PERMISSION_TEXT =
+  "FastMet uses your location to set your pickup point and show it on the map.";
+
 export default {
   expo: {
     name: "FastMet",
@@ -17,17 +22,16 @@ export default {
       config: {
         googleMapsApiKey: process.env.EXPO_PUBLIC_IOS_MAP_KEY,
       },
-      supportsTablet: true,
+      // iPhone-only: iPads run it in iPhone mode, portrait, as tested.
+      supportsTablet: false,
       bundleIdentifier: "com.guildsman.fastmet",
       infoPlist: {
         ITSAppUsesNonExemptEncryption: false,
-        UIBackgroundModes: ["location", "remote-notification"],
-        NSLocationWhenInUseUsageDescription:
-          "We need your location to show navigation.",
-        NSLocationAlwaysUsageDescription:
-          "We need your location in the background to track your deliveries.",
-        NSLocationAlwaysAndWhenInUseUsageDescription:
-          "We need your location to show navigation and track deliveries.",
+        // No background location in the customer app (App Review 2.5.4).
+        UIBackgroundModes: ["remote-notification"],
+        NSLocationWhenInUseUsageDescription: LOCATION_PERMISSION_TEXT,
+        NSLocationAlwaysUsageDescription: LOCATION_PERMISSION_TEXT,
+        NSLocationAlwaysAndWhenInUseUsageDescription: LOCATION_PERMISSION_TEXT,
         NSPhotoLibraryUsageDescription:
           "We need access to your photos to upload pictures.",
         NSCameraUsageDescription: CAMERA_PERMISSION_TEXT,
@@ -106,17 +110,17 @@ export default {
         "expo-contacts",
         {
           "contactsPermission":
-            "Allow $(PRODUCT_NAME) to access your contacts.",
+            "FastMet lets you pick a sender or receiver from your contacts.",
         },
       ],
-      [
-        "@sentry/react-native/expo",
-        {
-          url: "https://sentry.io/",
-          project: "fastmet-client",
-          organization: "guildsman-technology",
-        },
-      ],
+      // [
+      //   "@sentry/react-native/expo",
+      //   {
+      //     url: "https://sentry.io/",
+      //     project: "fastmet-client",
+      //     organization: "guildsman-technology",
+      //   },
+      // ],
       "./plugins/withGradleMemory",
       ...(isPreview ? ["./plugins/withChucker"] : []),
     ],

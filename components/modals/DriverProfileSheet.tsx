@@ -62,6 +62,18 @@ export default function DriverProfileSheet({visible, driver, onClose}: Props) {
 
   const totalBookings = driver?.totalBookings ?? 0;
 
+  // Mount only while open so imageIndex is initial-only (no swipe flicker).
+  const viewer =
+    viewerVisible && viewerSources.length > 0 ? (
+      <ImageViewer
+        images={viewerSources}
+        imageIndex={viewerIndex}
+        visible
+        onRequestClose={() => setViewerVisible(false)}
+        showCounter
+      />
+    ) : null;
+
   return (
     <>
       <Modal
@@ -201,18 +213,11 @@ export default function DriverProfileSheet({visible, driver, onClose}: Props) {
             </View>
           </View>
         ) : null}
+        {/* The viewer is a Modal too; iOS can only show it from inside this one. */}
+        {Platform.OS === "ios" && viewer}
       </Modal>
 
-      {/* Mount only while open so imageIndex is initial-only (no swipe flicker). */}
-      {viewerVisible && viewerSources.length > 0 && (
-        <ImageViewer
-          images={viewerSources}
-          imageIndex={viewerIndex}
-          visible
-          onRequestClose={() => setViewerVisible(false)}
-          showCounter
-        />
-      )}
+      {Platform.OS !== "ios" && viewer}
     </>
   );
 }

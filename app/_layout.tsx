@@ -8,14 +8,14 @@ import {
 import {QueryClientProvider} from "@tanstack/react-query";
 import {SplashScreen, Stack} from "expo-router";
 import {useEffect, useState} from "react";
-import {Pressable, StatusBar, Text, View} from "react-native";
+import {Platform, Pressable, StatusBar, Text, View} from "react-native";
 import {GestureHandlerRootView} from "react-native-gesture-handler";
 import {SafeAreaProvider} from "react-native-safe-area-context";
 
 import AnimatedSplash from "@/components/AnimatedSplash";
 import LoadingModal from "@/components/modals/loading";
 import UpdateGate from "@/components/UpdateGate";
-import {toastConfig} from "@/config/toastConfig";
+import {iosToastTopOffset, toastConfig} from "@/config/toastConfig";
 import {useAuth} from "@/hooks/useAuth";
 import {useSyncAuthMeta} from "@/hooks/useSyncAuthMeta";
 import SocketProvider from "@/sockets/context/SocketProvider";
@@ -143,7 +143,10 @@ export default Sentry.wrap(function RootLayout() {
               </Stack.Protected>
             </Stack>
           </SocketProvider>
-          <Toast config={toastConfig} />
+          <Toast
+            config={toastConfig}
+            topOffset={Platform.OS === "ios" ? iosToastTopOffset : undefined}
+          />
           <LoadingModal />
           {/* Last, so a forced update sits on top of the other modals. */}
           <UpdateGate />

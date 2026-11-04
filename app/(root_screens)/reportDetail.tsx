@@ -3,6 +3,7 @@ import CustomKeyAvoidingView from "@/components/CustomKeyAvoid";
 import ImageViewer from "@/components/ImageViewer";
 import {useReplyToReportMutation} from "@/mutations/reportMutation";
 import {Ionicons} from "@expo/vector-icons";
+import {useHeaderHeight} from "@react-navigation/elements";
 import {useQuery} from "@tanstack/react-query";
 import {Image} from "expo-image";
 import {router, useLocalSearchParams} from "expo-router";
@@ -34,6 +35,7 @@ export default function ReportDetailScreen() {
   const [replyMessage, setReplyMessage] = useState("");
   const [imageViewerVisible, setImageViewerVisible] = useState(false);
   const [imageIndex, setImageIndex] = useState(0);
+  const headerHeight = useHeaderHeight();
 
   const {data, isLoading, error, refetch} = useQuery({
     queryKey: ["report", reportId],
@@ -122,7 +124,7 @@ export default function ReportDetailScreen() {
 
   return (
     <SafeAreaView className="flex-1 bg-gray-50" edges={["bottom"]}>
-      <CustomKeyAvoidingView>
+      <CustomKeyAvoidingView keyboardVerticalOffset={headerHeight}>
         <View className="flex-1 px-5 py-3">
           {/* Header */}
           <View className="flex-row justify-between items-center mb-4">

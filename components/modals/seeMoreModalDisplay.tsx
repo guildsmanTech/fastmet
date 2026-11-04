@@ -50,6 +50,8 @@ export default function SeeMoreModalDisplay({
   data,
   onOpenDriverOffers,
   onPressDriverProfile,
+  onDismiss,
+  children,
 }: {
   visible: boolean;
   onClose: () => void;
@@ -57,6 +59,10 @@ export default function SeeMoreModalDisplay({
   data: Booking | ActiveBooking;
   onOpenDriverOffers?: () => void;
   onPressDriverProfile?: () => void;
+  /** iOS only: called once the modal has fully closed. */
+  onDismiss?: () => void;
+  /** Modals opened on top of this one (iOS can only show them from inside it). */
+  children?: React.ReactNode;
 }) {
   const insets = useSafeAreaInsets();
   const {reportWindowDays} = useBookingSettings();
@@ -108,6 +114,7 @@ export default function SeeMoreModalDisplay({
       animationType="slide"
       transparent
       onRequestClose={onClose}
+      onDismiss={onDismiss}
     >
       <View
         style={{
@@ -394,6 +401,7 @@ export default function SeeMoreModalDisplay({
         visible={imageViewerVisible}
         onRequestClose={() => setImageViewerVisible(false)}
       />
+      {children}
     </Modal>
   );
 }

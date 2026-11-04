@@ -498,6 +498,8 @@ export default function PhoneOTPScreen() {
                 onChangeText={(value) => handleOtpChange(value, index)}
                 onKeyPress={(e) => handleKeyPress(e, index)}
                 keyboardType="number-pad"
+                // iOS offers the code from Messages; the paste path spreads it.
+                textContentType={index === 0 ? "oneTimeCode" : undefined}
                 maxLength={6}
                 selectTextOnFocus
                 editable={!isLoading && !isLocked && !otpExpired}
