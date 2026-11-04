@@ -14,10 +14,13 @@ Notifications.setNotificationHandler({
   handleNotification: async (notification) => {
     const type = notification.request.content.data?.type as string | undefined;
     const isForeground = AppState.currentState === "active";
-    // Socket already shows these offers while the app is open.
+    // Socket already shows these while the app is open (offers, and the
+    // "still searching" toast when a pooling driver couldn't take it).
     const suppressBanner =
       isForeground &&
-      (type === "driver_offer" || type === "driver_offer_pooling");
+      (type === "driver_offer" ||
+        type === "driver_offer_pooling" ||
+        type === "pooling_released");
 
     return {
       shouldPlaySound: !suppressBanner,

@@ -303,7 +303,6 @@ export default function PaymentMethod() {
     const bookingSaved = (data: {
       success: boolean;
       bookingId: string;
-      city?: string;
       message: string;
       noDriversOnline?: boolean;
       /** Scanned-QR booking: the driver was assigned directly. */
@@ -391,6 +390,12 @@ export default function PaymentMethod() {
           state.bookingType.type === "asap" ||
           state.bookingType.type === "pooling"
         ) {
+          // The Request tab lists searching bookings too.
+          queryClient.invalidateQueries({queryKey: ["userBookingCounts"]});
+          queryClient.invalidateQueries({
+            queryKey: ["userBookings", "pending"],
+            exact: false,
+          });
           // Drop the setup screens so back can't return to a submitted booking
           if (router.canDismiss()) router.dismissAll();
           router.replace({
@@ -398,7 +403,6 @@ export default function PaymentMethod() {
             params: {
               bookingId: data.bookingId,
               type: state.bookingType.type,
-              city: data.city,
             },
           });
 

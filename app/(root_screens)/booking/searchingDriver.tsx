@@ -48,6 +48,17 @@ const OFFER_ERROR_TITLES = new Set([
   "Could not join trip",
 ]);
 
+/** The booking moved from the search (Request tab) to the active list. */
+const invalidateBookingLists = () => {
+  queryClient.invalidateQueries({queryKey: ["userBookingCounts"]});
+  for (const status of ["active", "pending"]) {
+    queryClient.invalidateQueries({
+      queryKey: ["userBookings", status],
+      exact: false,
+    });
+  }
+};
+
 const formatRadius = (km: number) => {
   if (km < 1) {
     return `${Math.round(km * 1000)}m`;
@@ -57,10 +68,9 @@ const formatRadius = (km: number) => {
 
 export default function SearchingDriver() {
   //get params
-  const {bookingId, type, city} = useLocalSearchParams<{
+  const {bookingId, type} = useLocalSearchParams<{
     bookingId: string;
     type: "asap" | "pooling";
-    city?: string;
   }>();
 
   const isPooling = type === "pooling";
@@ -330,27 +340,26 @@ export default function SearchingDriver() {
         topOffset: 50,
       });
       setSelectedDriver(null);
-      queryClient.invalidateQueries({queryKey: ["userBookingCounts"]});
-      queryClient.invalidateQueries({
-        queryKey: ["userBookings", "active"],
-        exact: false,
-      });
+      invalidateBookingLists();
       exitToActiveMap(bookingId);
     };
 
     // Pooling only — driver started the trip (pre-trip) or mid-trip join
     const handlePoolingTripStarted = ({
+      bookingId: startedId,
       tripId,
       bookingCount,
       totalDistance,
       totalDuration,
     }: {
+      bookingId?: string;
       tripId: string;
       bookingCount: number;
       totalDistance: number;
       totalDuration: number;
     }) => {
       if (!isPooling || !tripId) return;
+      if (!isThisBooking(startedId)) return;
       setWaitingForTripStart(false);
 
       // Server sends km and minutes.
@@ -373,12 +382,7 @@ export default function SearchingDriver() {
         topOffset: 50,
       });
 
-      queryClient.invalidateQueries({queryKey: ["userBookingCounts"]});
-      queryClient.invalidateQueries({
-        queryKey: ["userBookings", "active"],
-        exact: false,
-      });
-
+      invalidateBookingLists();
       exitToActiveMap(bookingId);
     };
 
@@ -558,13 +562,30 @@ export default function SearchingDriver() {
     const handleCancelOffer = ({
       driverId,
       bookingId: cancelledBookingId,
+      reason,
     }: {
       driverId: string;
       bookingId?: string;
+      /** Pooling: the driver couldn't take the booking (declined, timed out...). */
+      reason?: string;
     }) => {
       if (cancelledBookingId && cancelledBookingId !== bookingId) return;
       setDrivers((prev) => prev.filter((driver) => driver.id !== driverId));
       if (selectedDriver?.id === driverId) setSelectedDriver(null);
+
+      // The search goes on: other drivers can still offer.
+      if (isPooling && reason) {
+        Toast.show({
+          type: "info",
+          text1: "Still searching",
+          text2:
+            "Your driver couldn't take your booking. We're finding you another driver.",
+          position: "top",
+          visibilityTime: 6_000,
+          swipeable: true,
+          topOffset: 50,
+        });
+      }
 
       // Only the accepted driver backing out ends the wait for the trip, so
       // read the booking's status instead of guessing.
@@ -680,12 +701,8 @@ export default function SearchingDriver() {
       contentFit="cover"
     >
       <View className="flex-1 px-6 pt-10 bg-black/70">
-        {/* Top Section: Status */}
-        {isPooling ? (
-          <CitySearchIndicator city={city} />
-        ) : (
-          <SearchRadiusIndicator />
-        )}
+        {/* Top Section: Status (ASAP and pooling share the radius search) */}
+        <SearchRadiusIndicator bookingId={bookingId} />
 
         {/* Center Section: The Radar */}
         <View className="items-center justify-center flex-1">
@@ -761,15 +778,28 @@ export default function SearchingDriver() {
 
           {/* Waiting for trip start banner — pooling only */}
           {isPooling && waitingForTripStart ? (
-            <View className="flex-row items-center gap-3 px-4 py-3 mb-3 border rounded-2xl bg-green-500/20 border-green-500/40">
-              <Ionicons name="checkmark-circle" size={24} color="#10B981" />
-              <View className="flex-1">
-                <Text className="font-bold text-white">Offer Accepted!</Text>
-                <Text className="text-gray-300 text-xs mt-0.5">
-                  Waiting for driver to start the trip...
-                </Text>
+            <>
+              <View className="flex-row items-center gap-3 px-4 py-3 border rounded-2xl bg-green-500/20 border-green-500/40">
+                <Ionicons name="checkmark-circle" size={24} color="#10B981" />
+                <View className="flex-1">
+                  <Text className="font-bold text-white">Offer Accepted!</Text>
+                  <Text className="text-gray-300 text-xs mt-0.5">
+                    Waiting for the driver to start the trip. If they
+                    can&apos;t, we&apos;ll keep searching for you.
+                  </Text>
+                </View>
               </View>
-            </View>
+              {/* Cancelling stays possible until the trip starts */}
+              <View className="flex-row gap-2 mt-3">
+                <ActionChip
+                  icon="close"
+                  label="Cancel"
+                  accessibilityLabel="Cancel request"
+                  tone="neutral"
+                  onPress={handleCancelRequest}
+                />
+              </View>
+            </>
           ) : (
             // One compact row so the offer list keeps the space
             <View className="flex-row gap-2 mt-3">
@@ -1205,19 +1235,23 @@ const DriverRow = memo(
 
 DriverRow.displayName = "DriverRow";
 
-const SearchRadiusIndicator = () => {
+const SearchRadiusIndicator = ({bookingId}: {bookingId: string}) => {
   const [searchRadius, setSearchRadius] = useState(0.1);
   const [searchAttempt, setSearchAttempt] = useState(1);
   const socket = useSocket();
 
   useEffect(() => {
     const handleRadiusExpansion = ({
+      bookingId: searchedId,
       radiusKm,
       attempt,
     }: {
+      bookingId?: string;
       radiusKm: number;
       attempt: number;
     }) => {
+      // Sent to the customer's room: it can be another of their searches.
+      if (searchedId && String(searchedId) !== String(bookingId)) return;
       setSearchRadius(radiusKm);
       setSearchAttempt(attempt);
     };
@@ -1227,7 +1261,7 @@ const SearchRadiusIndicator = () => {
     return () => {
       socket.off("radiusExpansion", handleRadiusExpansion);
     };
-  }, [socket]);
+  }, [socket, bookingId]);
 
   return (
     <View className="items-center mt-10">
@@ -1256,24 +1290,3 @@ const SearchRadiusIndicator = () => {
   );
 };
 
-const CitySearchIndicator = ({city}: {city?: string}) => {
-  return (
-    <View className="items-center mt-10">
-      <Text className="text-2xl font-bold tracking-tight text-white">
-        Searching...
-      </Text>
-      <Text className="mt-2 text-sm text-gray-400">
-        Looking for available drivers in your area
-      </Text>
-
-      <View className="px-4 py-2 mt-4 border rounded-full bg-orange-500/20 border-orange-500/30">
-        <View className="flex-row items-center gap-2">
-          <Ionicons name="location-outline" size={16} color="#FB923D" />
-          <Text className="text-sm font-semibold text-orange-400">
-            Searching in {city ?? "your pick up location"}
-          </Text>
-        </View>
-      </View>
-    </View>
-  );
-};

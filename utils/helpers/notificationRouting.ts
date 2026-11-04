@@ -131,9 +131,12 @@ export function handleNotificationEntry(
   if (target === "searchingDriver") {
     const bookingId = data.bookingId as string | undefined;
     if (bookingId) {
+      // pooling_released: the pooling driver couldn't take it; still searching.
       void openOfferedBooking(
         bookingId,
-        type === "driver_offer_pooling" ? "pooling" : "asap",
+        type === "driver_offer_pooling" || type === "pooling_released"
+          ? "pooling"
+          : "asap",
       );
     }
     return;

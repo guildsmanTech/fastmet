@@ -125,6 +125,11 @@ export type Booking = {
     requestedAt: string;
     expiresAt: string;
   } | null;
+  /**
+   * Pooling: the customer accepted a driver who hasn't started the trip yet
+   * (status "pending"). Request list only.
+   */
+  awaitingTripStart?: boolean;
 };
 
 export type ActiveBooking = Booking & {driver: Driver};

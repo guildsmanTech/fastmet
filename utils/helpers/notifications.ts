@@ -64,6 +64,8 @@ const IS_DONE: Record<
       ? isOfferGone(booking, data)
       : isDriverChosen(booking),
   driver_offer_pooling: isOfferGone,
+  // "Still searching" after a pooling driver couldn't take the booking.
+  pooling_released: (booking) => booking?.status !== "searching",
   scheduled_choose_driver: isDriverChosen,
   scheduled_no_drivers: isDriverChosen,
   scheduled_auto_assign_warning: isDriverChosen,

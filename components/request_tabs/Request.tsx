@@ -10,6 +10,7 @@ import {formatDate} from "@/utils/helpers/date";
 import {formatLocation} from "@/utils/helpers/location";
 import {Ionicons} from "@expo/vector-icons";
 import {Image} from "expo-image";
+import {pushOnce} from "@/utils/helpers/navigation";
 import {useCallback, useEffect, useRef, useState} from "react";
 import {
   ActivityIndicator,
@@ -438,11 +439,30 @@ export default function RequestRoute() {
         renderItem={({item}) => {
           const awaitingDriverConfirm =
             item.rescheduleConfirmation?.status === "pending";
+          // ASAP / pooling still searching, or a pooling driver who hasn't
+          // started yet: the search screen is where the customer follows it.
+          const liveSearch =
+            item.status === "searching"
+              ? ("searching" as const)
+              : item.awaitingTripStart
+                ? ("awaitingTripStart" as const)
+                : undefined;
           return (
             <RequestCard
               driver={item.driver}
               maxLoadKg={item.selectedVehicle.maxLoadKg ?? 0}
-              status={item.status as "pending" | "scheduled"}
+              status={item.status as "pending" | "scheduled" | "searching"}
+              liveSearch={liveSearch}
+              onOpenSearch={() =>
+                pushOnce({
+                  pathname: "/(root_screens)/booking/searchingDriver",
+                  params: {
+                    bookingId: item._id,
+                    type:
+                      item.bookingType.type === "pooling" ? "pooling" : "asap",
+                  },
+                })
+              }
               vehicle={item.selectedVehicle.name}
               bookingType={item.bookingType}
               pickup={item.pickUp}
@@ -633,9 +653,12 @@ type RequestCardProps = {
   driverOffers?: RequestedDriver[];
   onOpenDrivers: () => void;
   driver?: Driver;
-  status: "pending" | "scheduled";
+  status: "pending" | "scheduled" | "searching";
   awaitingDriverConfirm?: boolean;
   confirmationExpiresAt?: string | null;
+  /** Followed on the search screen: still searching, or waiting for the pooling driver to start. */
+  liveSearch?: "searching" | "awaitingTripStart";
+  onOpenSearch: () => void;
 };
 
 const RequestCard = ({
@@ -658,6 +681,8 @@ const RequestCard = ({
   onOpenDrivers,
   awaitingDriverConfirm = false,
   confirmationExpiresAt = null,
+  liveSearch,
+  onOpenSearch,
 }: RequestCardProps) => {
   const hasOffers = driverOffers.length > 0;
   const maxStackedAvatars = 4;
@@ -691,9 +716,9 @@ const RequestCard = ({
               {vehicle} {maxLoadKg ? `(${maxLoadKg}kg)` : ""}
             </Text>
             <Text className="text-sm text-white">
-              {status === "pending"
-                ? bookingType.type.toUpperCase()
-                : formatDate(bookingType.value)}
+              {status === "scheduled"
+                ? formatDate(bookingType.value)
+                : bookingType.type.toUpperCase()}
             </Text>
           </View>
 
@@ -770,6 +795,54 @@ const RequestCard = ({
                   </Text>
                 </View>
               </View>
+            )}
+
+            {liveSearch && (
+              <Pressable
+                onPress={onOpenSearch}
+                className={`flex-row items-center gap-3 p-3 mt-6 rounded-xl ${
+                  liveSearch === "searching"
+                    ? "bg-orange-50 active:bg-orange-100"
+                    : "bg-green-50 active:bg-green-100"
+                }`}
+              >
+                <Ionicons
+                  name={
+                    liveSearch === "searching"
+                      ? "radio-outline"
+                      : "checkmark-circle"
+                  }
+                  size={22}
+                  color={liveSearch === "searching" ? "#C2410C" : "#15803D"}
+                />
+                <View className="flex-1">
+                  <Text
+                    className={`text-sm font-semibold ${
+                      liveSearch === "searching"
+                        ? "text-orange-900"
+                        : "text-green-900"
+                    }`}
+                  >
+                    {liveSearch === "searching"
+                      ? "Searching for a driver"
+                      : "Waiting for your driver to start"}
+                  </Text>
+                  <Text
+                    className={`text-xs ${
+                      liveSearch === "searching"
+                        ? "text-orange-700"
+                        : "text-green-700"
+                    }`}
+                  >
+                    Tap to view your search
+                  </Text>
+                </View>
+                <Ionicons
+                  name="chevron-forward"
+                  size={20}
+                  color={liveSearch === "searching" ? "#9A3412" : "#166534"}
+                />
+              </Pressable>
             )}
 
             {awaitingDriverConfirm && (
@@ -908,7 +981,9 @@ const RequestCard = ({
             )}
 
             {/* Buttons */}
-            {(status === "pending" || status === "scheduled") && (
+            {(status === "pending" ||
+              status === "scheduled" ||
+              status === "searching") && (
               <View className="flex-row justify-between mt-6">
                 <Pressable
                   className="flex-row flex-1 justify-center items-center py-3 mr-2 rounded-xl border border-lightPrimary active:bg-gray-50"
