@@ -19,6 +19,7 @@ export default {
     userInterfaceStyle: "automatic",
     newArchEnabled: true,
     ios: {
+      icon: "./assets/fastmet/ios-icon.png",
       config: {
         googleMapsApiKey: process.env.EXPO_PUBLIC_IOS_MAP_KEY,
       },
@@ -44,7 +45,7 @@ export default {
         },
       },
       adaptiveIcon: {
-        foregroundImage: "./assets/fastmet/icon.png",
+        foregroundImage: "./assets/fastmet/adaptive-icon-foreground.png",
         backgroundColor: "#ffffff",
       },
       edgeToEdgeEnabled: true,
@@ -73,7 +74,7 @@ export default {
       favicon: "./assets/fastmet/icon.png",
     },
     notification: {
-      icon: "./assets/fastmet/logo.png",
+      icon: "./assets/fastmet/notif-logo.png",
       color: "#FFA840",
       androidMode: "default",
       androidCollapsedTitle: "{{unread_count}} new notifications",
@@ -102,7 +103,7 @@ export default {
       [
         "expo-notifications",
         {
-          icon: "./assets/fastmet/logo.png",
+          icon: "./assets/fastmet/notif-logo.png",
           color: "#fff",
         },
       ],
@@ -113,14 +114,14 @@ export default {
             "FastMet lets you pick a sender or receiver from your contacts.",
         },
       ],
-      // [
-      //   "@sentry/react-native/expo",
-      //   {
-      //     url: "https://sentry.io/",
-      //     project: "fastmet-client",
-      //     organization: "guildsman-technology",
-      //   },
-      // ],
+      [
+        "@sentry/react-native/expo",
+        {
+          url: "https://sentry.io/",
+          project: "fastmet-client",
+          organization: "guildsman-technology",
+        },
+      ],
       "./plugins/withGradleMemory",
       ...(isPreview ? ["./plugins/withChucker"] : []),
     ],

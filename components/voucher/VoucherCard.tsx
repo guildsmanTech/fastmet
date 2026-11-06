@@ -1,14 +1,37 @@
 import {IssuedReward, VoucherTemplate} from "@/types/voucher";
 import {
+  formatCurrency,
   formatExpiryDate,
+  formatFulfillmentDate,
   getExpiryTimeRemaining,
   getMinAmountLabel,
+  getSourceTypeLabel,
   getStatusLabel,
-  getVoucherValueLabel,
+  getVoucherGuidance,
+  getVoucherTypeLabel,
   isVoucherExpired,
 } from "@/utils/helpers/voucher";
 import {Ionicons} from "@expo/vector-icons";
+import {ReactNode} from "react";
 import {ActivityIndicator, Pressable, Text, View} from "react-native";
+import VoucherTicket, {
+  getVoucherTheme,
+  IconName,
+  VoucherCodeChip,
+  VoucherMetaRow,
+} from "./VoucherTicket";
+
+const PAYOUT_LABELS: Record<string, string> = {
+  gcash: "GCash",
+  security_bond: "Security bond",
+};
+
+const NOTICE_TONES = {
+  amber: {box: "bg-amber-100", text: "text-amber-800", icon: "#D97706"},
+  red: {box: "bg-red-100", text: "text-red-700", icon: "#DC2626"},
+  green: {box: "bg-green-100", text: "text-green-800", icon: "#16A34A"},
+  info: {box: "bg-white", text: "text-gray-600", icon: "#6B7280"},
+};
 
 type VoucherCardProps = {
   reward?: IssuedReward;
@@ -48,191 +71,153 @@ export default function VoucherCard({
     isTerminal || (!isOwnedReward && !voucherTemplate.isActive);
   const isInactive = !isOwnedReward && !voucherTemplate.isActive && !isExpired;
 
-  const {main, sub} = getVoucherValueLabel(voucherTemplate);
+  const {type, discountType, maxDiscount} = voucherTemplate;
+  const theme = getVoucherTheme(type, isUnusable);
+  const guidance =
+    showGuidance && status ? getVoucherGuidance(type, status) : null;
+  const fulfillment = showFulfillment ? reward?.fulfillment : undefined;
 
   return (
-    <View
-      style={{
-        shadowColor: "#000",
-        shadowOffset: {width: 0, height: 2},
-        shadowOpacity: 0.1,
-        shadowRadius: 4,
-        elevation: 3,
-      }}
-      className={`rounded-xl overflow-hidden bg-white ${isUnusable ? "opacity-60" : ""}`}
+    <VoucherTicket
+      template={voucherTemplate}
+      theme={theme}
+      bodyClassName="gap-2.5"
     >
-      {/* Header - Voucher Code and Value */}
-      <View
-        className={`px-4 py-4 ${
-          isUnusable
-            ? "bg-gray-400"
-            : voucherTemplate.type === "delivery"
-              ? "bg-lightPrimary"
-              : "bg-purple-500"
-        }`}
-      >
-        <View className="flex-row justify-between items-center">
-          <View className="flex-1">
-            <Text className="text-xs font-semibold tracking-widest uppercase text-white/80">
-              {voucherTemplate.code}
-            </Text>
-
-            <Text className="mt-1 text-2xl font-extrabold text-white">
-              {main}
-              {sub && (
-                <Text className="text-sm font-semibold text-white"> {sub}</Text>
-              )}
+      <View className="flex-row gap-2 justify-between items-center">
+        <Text
+          className="flex-shrink text-[11px] font-bold tracking-wider uppercase"
+          style={{color: theme.accent}}
+        >
+          {getVoucherTypeLabel(type)}
+        </Text>
+        {statusInfo && (
+          <View
+            className="px-2 py-0.5 rounded-full"
+            style={{backgroundColor: `${statusInfo.color}22`}}
+          >
+            <Text
+              className="text-[11px] font-semibold"
+              style={{color: statusInfo.color}}
+            >
+              {statusInfo.label}
             </Text>
           </View>
-          {statusInfo && (
-            <View className="px-3 py-1.5 rounded-full bg-white/20">
-              <Text className="text-xs font-semibold text-white">
-                {statusInfo.label}
-              </Text>
-            </View>
-          )}
-        </View>
+        )}
       </View>
 
-      {/* Perforated divider - ticket stub effect */}
-      <View className="relative" style={{marginHorizontal: -1}}>
-        <View
-          style={{borderStyle: "dashed", borderTopWidth: 1.5}}
-          className="mx-4 border-gray-300"
-        />
-        <View
-          className="absolute -left-2 w-4 h-4 bg-gray-100 rounded-full border border-gray-200"
-          style={{top: -8}}
-        />
-        <View
-          className="absolute -right-2 w-4 h-4 bg-gray-100 rounded-full border border-gray-200"
-          style={{top: -8}}
-        />
-      </View>
-
-      {/* Body */}
-      <View className="p-4">
-        {/* Description */}
-        <Text className="mb-3 text-sm leading-5 text-gray-700">
+      {!!voucherTemplate.description && (
+        <Text
+          className={`text-sm font-semibold leading-5 ${
+            isUnusable ? "text-gray-500" : "text-secondary"
+          }`}
+        >
           {voucherTemplate.description}
         </Text>
+      )}
 
-        {/* Details Grid */}
-        <View className="gap-2 mb-3">
-          {voucherTemplate.minOrderValue > 0 && (
-            <View className="flex-row items-center">
-              <Ionicons name="cart-outline" size={16} color="#6B7280" />
-              <Text className="ml-2 text-xs text-gray-600">
-                {getMinAmountLabel(voucherTemplate.minOrderValue)}
-              </Text>
-            </View>
-          )}
+      <VoucherCodeChip code={voucherTemplate.code} color={theme.accent} />
 
-          <View className="flex-row items-center">
-            <Ionicons
-              name="time-outline"
-              size={16}
-              color={isExpired ? "#EF4444" : "#6B7280"}
-            />
-            <Text
-              className={`text-xs ml-2 ${isExpired ? "font-semibold text-red-600" : "text-gray-600"}`}
-            >
-              {isExpired
-                ? "Expired"
-                : formatExpiryDate(voucherTemplate.expiresAt)}
-            </Text>
-          </View>
-
-          {timeRemaining && !isTerminal && (
-            <View className="flex-row items-center bg-amber-50 px-2 py-1.5 rounded-md">
-              <Ionicons name="warning" size={14} color="#F59E0B" />
-              <Text className="text-xs text-amber-700 ml-1.5 font-medium">
-                {timeRemaining}
-              </Text>
-            </View>
-          )}
-
-          {isRevoked && (
-            <View className="flex-row items-center bg-red-50 px-2 py-1.5 rounded-md">
-              <Ionicons name="close-circle" size={14} color="#EF4444" />
-              <Text className="text-xs text-red-700 ml-1.5 font-medium">
-                This voucher was revoked and can no longer be used
-              </Text>
-            </View>
-          )}
-
-          {isInactive && (
-            <View className="flex-row items-center bg-red-50 px-2 py-1.5 rounded-md">
-              <Ionicons name="ban" size={14} color="#EF4444" />
-              <Text className="text-xs text-red-700 ml-1.5 font-medium">
-                This voucher is no longer active
-              </Text>
-            </View>
-          )}
-        </View>
-
-        {showGuidance && status === "claimed" && (
-          <View className="bg-blue-50 px-3 py-2.5 rounded-lg mb-3">
-            <Text className="text-xs leading-4 text-blue-800">
-              {voucherTemplate.type === "delivery"
-                ? "Apply this voucher during booking checkout to get your discount."
-                : "Please contact customer support to claim your load credit. Manual admin fulfillment required."}
-            </Text>
-          </View>
+      <View className="gap-1">
+        {voucherTemplate.minOrderValue > 0 && (
+          <VoucherMetaRow
+            icon="cart-outline"
+            text={getMinAmountLabel(voucherTemplate.minOrderValue)}
+          />
         )}
-
-        {showFulfillment && reward?.fulfillment?.completedAt && (
-          <View className="bg-green-50 px-3 py-2.5 rounded-lg mb-3">
-            <Text className="mb-1 text-xs font-semibold text-green-900">
-              Fulfilled
-            </Text>
-            {reward.fulfillment.notes && (
-              <Text className="text-xs text-green-800">
-                {reward.fulfillment.notes}
-              </Text>
-            )}
-            {reward.fulfillment.payoutMethod && (
-              <Text className="mt-1 text-xs text-green-700">
-                Method: {reward.fulfillment.payoutMethod.toUpperCase()}
-              </Text>
-            )}
-          </View>
+        {discountType === "percentage" && !!maxDiscount && maxDiscount > 0 && (
+          <VoucherMetaRow
+            icon="cash-outline"
+            text={`Max discount ${formatCurrency(maxDiscount)}`}
+          />
         )}
-
-        {isClaimable && onClaim && !isUnusable && (
-          <Pressable
-            onPress={onClaim}
-            disabled={isClaiming}
-            className={`flex-row justify-center items-center py-3 rounded-lg ${
-              isClaiming ? "bg-gray-300" : "bg-lightPrimary active:bg-[#E89338]"
-            }`}
-          >
-            {isClaiming ? (
-              <>
-                <ActivityIndicator size="small" color="#FFF" />
-                <Text className="ml-2 font-semibold text-white">
-                  Claiming...
-                </Text>
-              </>
-            ) : (
-              <>
-                <Ionicons name="gift" size={18} color="#FFF" />
-                <Text className="ml-2 font-semibold text-white">
-                  Claim Voucher
-                </Text>
-              </>
-            )}
-          </Pressable>
+        <VoucherMetaRow
+          icon="time-outline"
+          text={
+            isExpired ? "Expired" : formatExpiryDate(voucherTemplate.expiresAt)
+          }
+          danger={isExpired}
+        />
+        {showFulfillment && reward?.sourceType && (
+          <VoucherMetaRow
+            icon="ribbon-outline"
+            text={`From: ${getSourceTypeLabel(reward.sourceType)}`}
+          />
         )}
       </View>
 
-      {reward?.sourceType && showFulfillment && (
-        <View className="px-4 py-2 bg-gray-50 border-t border-gray-100">
-          <Text className="text-xs text-gray-500">
-            Source: {reward.sourceType.replace(/_/g, " ").toUpperCase()}
-          </Text>
-        </View>
+      {timeRemaining && !isTerminal && (
+        <Notice tone="amber" icon="hourglass-outline">
+          {timeRemaining}
+        </Notice>
       )}
+
+      {isRevoked && (
+        <Notice tone="red" icon="close-circle">
+          This voucher was revoked and can no longer be used
+        </Notice>
+      )}
+
+      {isInactive && (
+        <Notice tone="red" icon="ban">
+          This voucher is no longer active
+        </Notice>
+      )}
+
+      {guidance && (
+        <Notice tone="info" icon="information-circle">
+          {guidance}
+        </Notice>
+      )}
+
+      {fulfillment?.completedAt && (
+        <Notice tone="green" icon="checkmark-circle">
+          <Text className="font-semibold">
+            {formatFulfillmentDate(fulfillment.completedAt)}
+          </Text>
+          {fulfillment.payoutMethod &&
+            `\nVia ${PAYOUT_LABELS[fulfillment.payoutMethod] ?? fulfillment.payoutMethod}`}
+          {fulfillment.notes && `\n${fulfillment.notes}`}
+        </Notice>
+      )}
+
+      {isClaimable && onClaim && !isUnusable && (
+        <Pressable
+          onPress={onClaim}
+          disabled={isClaiming}
+          accessibilityRole="button"
+          className="flex-row justify-center items-center py-2.5 mt-0.5 rounded-lg active:opacity-80"
+          style={[{backgroundColor: theme.stub}, isClaiming && {opacity: 0.7}]}
+        >
+          {isClaiming ? (
+            <ActivityIndicator size="small" color="#FFF" />
+          ) : (
+            <Ionicons name="gift" size={16} color="#FFF" />
+          )}
+          <Text className="ml-2 font-semibold text-white">
+            {isClaiming ? "Claiming..." : "Claim Voucher"}
+          </Text>
+        </Pressable>
+      )}
+    </VoucherTicket>
+  );
+}
+
+function Notice({
+  tone,
+  icon,
+  children,
+}: {
+  tone: keyof typeof NOTICE_TONES;
+  icon: IconName;
+  children: ReactNode;
+}) {
+  const t = NOTICE_TONES[tone];
+  return (
+    <View className={`flex-row items-start px-2.5 py-2 rounded-lg ${t.box}`}>
+      <Ionicons name={icon} size={14} color={t.icon} style={{marginTop: 1}} />
+      <Text className={`flex-1 ml-1.5 text-xs leading-4 ${t.text}`}>
+        {children}
+      </Text>
     </View>
   );
 }

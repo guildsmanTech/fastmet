@@ -6,6 +6,8 @@ export type BookingSettingsSnapshot = {
   reportWindowDays: number;
   /** Highest tip (whole pesos) the customer can add to one booking. */
   maxTip: number;
+  /** Warn when a map pin is farther than this (meters) from the nearest road. */
+  offRoadThresholdMeters: number;
 };
 
 export const BOOKING_SETTINGS_FALLBACK: BookingSettingsSnapshot = {
@@ -15,6 +17,7 @@ export const BOOKING_SETTINGS_FALLBACK: BookingSettingsSnapshot = {
   clientNoShowMinutes: 20,
   reportWindowDays: 5,
   maxTip: 500,
+  offRoadThresholdMeters: 30,
 };
 
 export async function fetchBookingSettings(): Promise<BookingSettingsSnapshot> {
@@ -38,5 +41,8 @@ export async function fetchBookingSettings(): Promise<BookingSettingsSnapshot> {
     reportWindowDays:
       settings.reportWindowDays ?? BOOKING_SETTINGS_FALLBACK.reportWindowDays,
     maxTip: settings.maxTip ?? BOOKING_SETTINGS_FALLBACK.maxTip,
+    offRoadThresholdMeters:
+      settings.offRoadThresholdMeters ??
+      BOOKING_SETTINGS_FALLBACK.offRoadThresholdMeters,
   };
 }

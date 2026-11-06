@@ -1,5 +1,6 @@
 import { fetchRoadPoint } from "@/api/pricing";
 import { iosToastTopOffset, toastConfig } from "@/config/toastConfig";
+import { useBookingSettings } from "@/hooks/useBookingSettings";
 import { useShake } from "@/hooks/useShakeAnimation";
 import { useAppStore } from "@/store/useAppStore";
 import { LocationDetails } from "@/types/book";
@@ -67,8 +68,6 @@ const MAP_DRAG_VALIDATE_DELAY_MS = 400;
 
 /** Re-confirming within this distance reuses the last road-point result (no new lookup). */
 const ROAD_RECHECK_MIN_MOVE_M = 10;
-/** Road point farther than this from the pin = not reachable by vehicle (matches driver app). */
-const OFF_ROAD_THRESHOLD_M = 30;
 /** Never hold up "Confirm pin" longer than this for the road lookup. */
 const ROAD_LOOKUP_TIMEOUT_MS = 4000;
 
@@ -186,8 +185,10 @@ const SearchModal: React.FC<SearchModalProps> = ({ visible, onClose, type }) => 
   const [recentPlaces, setRecentPlaces] = useState<LocationDetails[]>([]);
   const inset = useSafeAreaInsets();
   const insets = useSafeAreaInsets();
+  // Road point farther than this from the pin = not reachable by vehicle (admin setting).
+  const { offRoadThresholdMeters } = useBookingSettings();
 
-  const setPickUp = useAppStore((state) => state.setPickUp);
+  const setPickUp =useAppStore((state) => state.setPickUp);
   const setPickUpAdditionalDetails = useAppStore(
     (state) => state.setPickUpAdditionalDetails,
   );
@@ -558,9 +559,9 @@ const SearchModal: React.FC<SearchModalProps> = ({ visible, onClose, type }) => 
     if (metersBetween(roadCheck.pin, markerCoord) >= ROAD_RECHECK_MIN_MOVE_M)
       return null;
     const meters = metersBetween(markerCoord, roadCheck.road);
-    if (meters <= OFF_ROAD_THRESHOLD_M) return null;
+    if (meters <= offRoadThresholdMeters) return null;
     return { roadPoint: roadCheck.road, meters };
-  }, [markerCoord, roadCheck]);
+  }, [markerCoord, roadCheck, offRoadThresholdMeters]);
 
   const handleMapConfirmPin = async () => {
     if (!markerCoord) return;
@@ -632,7 +633,7 @@ const SearchModal: React.FC<SearchModalProps> = ({ visible, onClose, type }) => 
     };
 
     const roadMeters = road ? metersBetween(pin, road) : 0;
-    const isOffRoad = road !== null && roadMeters > OFF_ROAD_THRESHOLD_M;
+    const isOffRoad = road !== null && roadMeters > offRoadThresholdMeters;
 
     // Warn once per pin; confirming again at the same spot means "keep it".
     if (!isOffRoad || previous?.acknowledged) {

@@ -36,6 +36,9 @@ export enum NOTIFICATION_TYPES {
   voucher_released_admin = "voucher_released_admin",
   report = "report",
   report_reply = "report_reply",
+  account_approved = "account_approved",
+  account_reinstated = "account_reinstated",
+  account_rejected = "account_rejected",
 }
 
 const VIEW_REQUEST: NotificationAction = {
@@ -56,6 +59,10 @@ const VIEW_CANCELLED: NotificationAction = {
 };
 const BOOK_AGAIN: NotificationAction = {
   label: "Book again",
+  href: "/(drawer)/book",
+};
+const START_BOOKING: NotificationAction = {
+  label: "Start booking",
   href: "/(drawer)/book",
 };
 const VIEW_REPORT: NotificationAction = {
@@ -183,6 +190,24 @@ export const NOTIFICATION_CONFIG: Record<
     color: "#0284C7", // sky
     label: "Report Reply",
     action: VIEW_REPORT,
+  },
+  [NOTIFICATION_TYPES.account_approved]: {
+    icon: "shield-checkmark",
+    color: "#16A34A", // green
+    label: "Account Verified",
+    action: START_BOOKING,
+  },
+  [NOTIFICATION_TYPES.account_reinstated]: {
+    icon: "shield-checkmark",
+    color: "#16A34A", // green
+    label: "Account Reinstated",
+    action: START_BOOKING,
+  },
+  [NOTIFICATION_TYPES.account_rejected]: {
+    icon: "shield-outline",
+    color: "#DC2626", // red
+    label: "Verification Not Approved",
+    action: {label: "View details", href: "/(auth)/verification-rejected"},
   },
 };
 

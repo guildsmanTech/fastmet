@@ -1,8 +1,17 @@
 import { LocationDetails } from "@/types/book";
 import * as SecureStore from "expo-secure-store";
 
+// Google Maps terms allow keeping place coordinates for 30 days at most.
+const MAX_AGE_MS = 30 * 24 * 60 * 60 * 1000;
+const MAX_ITEMS = 3;
+
+type StoredPlace = NonNullable<LocationDetails> & { savedAt?: number };
+
+const isFresh = (item: StoredPlace | null, now: number) =>
+  !!item && typeof item.savedAt === "number" && now - item.savedAt < MAX_AGE_MS;
+
 // Save an array
-const saveArray = async (key: string, array: LocationDetails[]) => {
+const saveArray = async (key: string, array: StoredPlace[]) => {
   try {
     await SecureStore.setItemAsync(key, JSON.stringify(array));
   } catch (error) {
@@ -10,33 +19,41 @@ const saveArray = async (key: string, array: LocationDetails[]) => {
   }
 };
 
-// Read an array
-const getArray = async (key: string) => {
+// Stored entries younger than 30 days. Older or unstamped ones are deleted.
+const readFresh = async (key: string): Promise<StoredPlace[]> => {
   try {
     const value = await SecureStore.getItemAsync(key);
-    return value ? JSON.parse(value) : [];
+    const stored: StoredPlace[] = value ? JSON.parse(value) : [];
+    const now = Date.now();
+    const fresh = stored.filter((item) => isFresh(item, now));
+    if (fresh.length !== stored.length) await saveArray(key, fresh);
+    return fresh;
   } catch (error) {
     console.error(`Failed to read array for key "${key}":`, error);
     return [];
   }
 };
 
-// Push a new item to the array
+// Read an array. `savedAt` is dropped so it never reaches a booking payload.
+const getArray = async (key: string): Promise<LocationDetails[]> =>
+  (await readFresh(key)).map((item) => {
+    const place = { ...item };
+    delete place.savedAt;
+    return place;
+  });
+
+// Push a new item to the front. Re-adding a place moves it to the top with a
+// fresh 30-day stamp.
 const pushToArray = async (key: string, newItem: LocationDetails) => {
+  if (!newItem) return;
   try {
-    const currentArray = await getArray(key);
-
-    //dont add if already exists
-    if (
-      currentArray.some((item: LocationDetails) => item?.name === newItem?.name)
-    )
-      return;
-
-    // Keep array size max 3
-    if (currentArray.length === 3) currentArray.pop();
-
-    currentArray.unshift(newItem);
-    await saveArray(key, currentArray);
+    const others = (await readFresh(key)).filter(
+      (item) => item.name !== newItem.name,
+    );
+    await saveArray(
+      key,
+      [{ ...newItem, savedAt: Date.now() }, ...others].slice(0, MAX_ITEMS),
+    );
   } catch (error) {
     console.error(`Failed to push item to array for key "${key}":`, error);
   }
