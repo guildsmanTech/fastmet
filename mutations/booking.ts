@@ -5,6 +5,7 @@ import { useMutation } from "@tanstack/react-query";
 import { AxiosError } from "axios";
 import { Platform, Share } from "react-native";
 import Toast from "react-native-toast-message";
+import {TOAST_TOP_OFFSET} from "@/config/toastOffset";
 
 /** Reuse a link while it has this long left, instead of asking the server again. */
 const SHARE_LINK_REUSE_MIN_MS = 5 * 60 * 1000;
@@ -41,7 +42,7 @@ export const useShareRouteMutation = () =>
         position: "top",
         visibilityTime: 3000,
         swipeable: true,
-        topOffset: 50,
+        topOffset: TOAST_TOP_OFFSET,
       });
     },
   });
@@ -80,7 +81,7 @@ export const useRateDriverMutation = () =>
         position: "top",
         visibilityTime: 3000,
         swipeable: true,
-        topOffset: 50,
+        topOffset: TOAST_TOP_OFFSET,
       });
     },
     onError: (error) => {
@@ -93,7 +94,7 @@ export const useRateDriverMutation = () =>
         position: "top",
         visibilityTime: 3000,
         swipeable: true,
-        topOffset: 50,
+        topOffset: TOAST_TOP_OFFSET,
       });
     },
   });
@@ -131,7 +132,7 @@ export const useRescheduleBookingMutation = () =>
         position: "top",
         visibilityTime: data?.awaitingDriverConfirmation ? 5000 : 4000,
         swipeable: true,
-        topOffset: 50,
+        topOffset: TOAST_TOP_OFFSET,
       });
     },
     onError: (error: AxiosError<{message: string}>) => {
@@ -142,7 +143,7 @@ export const useRescheduleBookingMutation = () =>
         position: "top",
         visibilityTime: 4500,
         swipeable: true,
-        topOffset: 50,
+        topOffset: TOAST_TOP_OFFSET,
       });
     },
   });

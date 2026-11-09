@@ -3,6 +3,7 @@ import LogoWithText from "@/components/LogoWithText";
 import { useAppStore } from "@/store/useAppStore";
 import { handleSendOtpError } from "@/utils/helpers/authGuardErrors";
 import { getDeviceId } from "@/utils/helpers/deviceId";
+import { SEND_OTP_TIMEOUT_MS } from "@/utils/helpers/network";
 import { Ionicons } from "@expo/vector-icons";
 import axios from "axios";
 import { Link, router } from "expo-router";
@@ -36,6 +37,8 @@ const Auth = () => {
           phoneNumber: formattedPhoneNumber,
           deviceId,
         },
+        // The server sends the SMS before answering.
+        {timeout: SEND_OTP_TIMEOUT_MS},
       );
 
       if (res.data.success) {

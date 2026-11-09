@@ -3,7 +3,15 @@ import {describeOfferWorkload} from "@/utils/helpers/driverWorkload";
 import {Ionicons} from "@expo/vector-icons";
 import {Image} from "expo-image";
 import React, {memo, useState} from "react";
-import {Modal, Platform, Pressable, ScrollView, Text, View} from "react-native";
+import {
+  ActivityIndicator,
+  Modal,
+  Platform,
+  Pressable,
+  ScrollView,
+  Text,
+  View,
+} from "react-native";
 import {useSafeAreaInsets} from "react-native-safe-area-context";
 import DriverPhotoPair from "../DriverPhotoPair";
 import DriverWorkloadNotice from "../DriverWorkloadNotice";
@@ -19,6 +27,7 @@ function DriverDetailsModal({
   rejectDriver,
   showAvailability = false,
   onDismiss,
+  pending = false,
 }: {
   isModalOpen: boolean;
   driver: RequestedDriver;
@@ -29,6 +38,11 @@ function DriverDetailsModal({
   showAvailability?: boolean;
   /** iOS only: called once the modal has fully closed. */
   onDismiss?: () => void;
+  /**
+   * The server is answering an accept: lock the buttons and spin. For iOS,
+   * where the app's loading view can't show over this Modal.
+   */
+  pending?: boolean;
 }) {
   const inset = useSafeAreaInsets();
   const [viewerIndex, setViewerIndex] = useState<number | null>(null);
@@ -72,6 +86,7 @@ function DriverDetailsModal({
             <View className="items-center justify-center py-4 border-b border-gray-200">
               <Pressable
                 onPress={handleCloseModal}
+                disabled={pending}
                 className="absolute left-5"
                 hitSlop={20}
               >
@@ -182,15 +197,23 @@ function DriverDetailsModal({
                 <Pressable
                   className="items-center py-4 rounded-xl bg-lightPrimary active:bg-darkPrimary"
                   onPress={acceptDriver}
+                  disabled={pending}
                 >
-                  <Text className="text-base font-bold text-white">
-                    Accept Driver
-                  </Text>
+                  {pending ? (
+                    <ActivityIndicator color="#FFFFFF" />
+                  ) : (
+                    <Text className="text-base font-bold text-white">
+                      Accept Driver
+                    </Text>
+                  )}
                 </Pressable>
 
                 <Pressable
                   onPress={rejectDriver}
-                  className="items-center py-4 border border-red-300 rounded-xl bg-red-50 active:bg-red-100"
+                  disabled={pending}
+                  className={`items-center py-4 border border-red-300 rounded-xl bg-red-50 active:bg-red-100${
+                    pending ? " opacity-50" : ""
+                  }`}
                 >
                   <Text className="text-base font-bold text-red-600">
                     Decline Offer

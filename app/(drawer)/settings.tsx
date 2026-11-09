@@ -31,6 +31,7 @@ import {
 } from "react-native";
 import {SafeAreaView} from "react-native-safe-area-context";
 import Toast from "react-native-toast-message";
+import {TOAST_TOP_OFFSET} from "@/config/toastOffset";
 
 const Settings = () => {
   useDrawerFallbackBack();
@@ -341,7 +342,7 @@ const Settings = () => {
         type: "error",
         text1: "Couldn't send code",
         text2: error.response?.data?.error ?? "Please try again",
-        topOffset: 50,
+        topOffset: TOAST_TOP_OFFSET,
       });
     } finally {
       setOtpSending(false);
@@ -375,7 +376,7 @@ const Settings = () => {
         text1: "Deletion scheduled",
         text2: `Your account will be deleted on ${formatted}.`,
         visibilityTime: 5000,
-        topOffset: 50,
+        topOffset: TOAST_TOP_OFFSET,
       });
       await performLogout();
     } catch (error: any) {
@@ -388,7 +389,7 @@ const Settings = () => {
         type: "error",
         text1: "Delete failed",
         text2: message,
-        topOffset: 50,
+        topOffset: TOAST_TOP_OFFSET,
       });
       void loadDeletionEligibility();
     } finally {

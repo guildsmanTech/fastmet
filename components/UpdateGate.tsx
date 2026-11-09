@@ -1,10 +1,22 @@
 import {useAppUpdateCheck} from "@/hooks/useAppUpdateCheck";
 import {useAppStore} from "@/store/useAppStore";
 import * as Application from "expo-application";
-import {Linking, Modal, Pressable, Text, View} from "react-native";
+import {useEffect} from "react";
+import OverlayModal from "@/components/modals/OverlayModal";
+import {Keyboard, Linking, Platform, Pressable, Text, View} from "react-native";
 import {useSafeAreaInsets} from "react-native-safe-area-context";
 
 async function openStore(storeUrl: string) {
+  // iOS: the apps.apple.com link opens the App Store app.
+  if (Platform.OS === "ios") {
+    try {
+      await Linking.openURL(storeUrl);
+    } catch {
+      // nothing else to try
+    }
+    return;
+  }
+
   const packageId = Application.applicationId;
   if (packageId) {
     try {
@@ -62,7 +74,8 @@ function UpdateDialog({
 /**
  * App update prompts, driven by the backend policy (useAppUpdateCheck) and by
  * 426 / socket rejections. Rendered outside the router Stack so it covers
- * every screen without touching the route guards.
+ * every screen without touching the route guards. OverlayModal: on iOS a
+ * Modal opened while another is up (or closing) never appears.
  */
 export default function UpdateGate() {
   useAppUpdateCheck();
@@ -75,6 +88,14 @@ export default function UpdateGate() {
   const forceVisible = !!updateRequired && !updateRequired.deferred;
   const bannerVisible = !!updateRequired && updateRequired.deferred;
   const softVisible = !updateRequired && !!softUpdate;
+
+  // iOS overlays are plain views: a focused input underneath would keep the
+  // keyboard up over the dialog.
+  useEffect(() => {
+    if (Platform.OS === "ios" && (forceVisible || softVisible)) {
+      Keyboard.dismiss();
+    }
+  }, [forceVisible, softVisible]);
 
   return (
     <>
@@ -95,7 +116,7 @@ export default function UpdateGate() {
         </View>
       )}
 
-      <Modal
+      <OverlayModal
         visible={forceVisible}
         transparent
         animationType="fade"
@@ -110,9 +131,9 @@ export default function UpdateGate() {
             onUpdate={() => void openStore(updateRequired.storeUrl)}
           />
         )}
-      </Modal>
+      </OverlayModal>
 
-      <Modal
+      <OverlayModal
         visible={softVisible}
         transparent
         animationType="fade"
@@ -127,7 +148,7 @@ export default function UpdateGate() {
             onLater={dismissSoftUpdate}
           />
         )}
-      </Modal>
+      </OverlayModal>
     </>
   );
 }

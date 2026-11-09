@@ -1,3 +1,5 @@
+import {fetchWithTimeout} from "@/utils/helpers/network";
+
 export type BookingSettingsSnapshot = {
   enterRadiusMeters: number;
   exitRadiusMeters: number;
@@ -22,7 +24,7 @@ export const BOOKING_SETTINGS_FALLBACK: BookingSettingsSnapshot = {
 
 export async function fetchBookingSettings(): Promise<BookingSettingsSnapshot> {
   const baseUrl = process.env.EXPO_PUBLIC_BASE_URL;
-  const res = await fetch(`${baseUrl}/api/app-config/booking-settings`);
+  const res = await fetchWithTimeout(`${baseUrl}/api/app-config/booking-settings`);
   if (!res.ok) throw new Error("Failed to fetch booking settings");
   const data = await res.json();
   const settings = data?.settings;

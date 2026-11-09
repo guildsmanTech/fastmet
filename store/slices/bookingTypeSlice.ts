@@ -1,5 +1,6 @@
 import {BookingTypeConfig} from "@/types/bookingType";
 import {deriveDefaultBookingType} from "@/utils/helpers/bookingType";
+import {fetchWithTimeout} from "@/utils/helpers/network";
 import {StateCreator} from "zustand";
 import {BookSlice} from "./bookSlice";
 
@@ -24,7 +25,7 @@ export const createBookingTypeSlice: StateCreator<
   fetchBookingTypes: async () => {
     set({bookingTypesLoading: true, bookingTypesError: null});
     try {
-      const res = await fetch(
+      const res = await fetchWithTimeout(
         `${process.env.EXPO_PUBLIC_BASE_URL}/api/booking-types`,
         {
           method: "GET",

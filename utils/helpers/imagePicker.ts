@@ -1,6 +1,7 @@
 import { apiUrl } from "@/lib/axios";
 import { useAppStore } from "@/store/useAppStore";
 import { versionHeaders } from "@/utils/appVersion";
+import { UPLOAD_TIMEOUT_MS } from "@/utils/helpers/network";
 import axios from "axios";
 import * as ImageManipulator from "expo-image-manipulator";
 import * as ImagePicker from "expo-image-picker";
@@ -149,6 +150,7 @@ export const uploadBookingImages = async (
       Authorization: `Bearer ${useAppStore.getState().token}`,
       ...versionHeaders(),
     },
+    timeout: UPLOAD_TIMEOUT_MS,
   });
 
   return res.data;

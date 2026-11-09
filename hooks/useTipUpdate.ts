@@ -2,6 +2,8 @@ import {useSocket} from "@/sockets/context/SocketProvider";
 import type {TipUpdateFailedPayload, TipUpdatedPayload} from "@/types/book";
 import {useCallback, useEffect, useRef, useState} from "react";
 import Toast from "react-native-toast-message";
+import {TOAST_TOP_OFFSET} from "@/config/toastOffset";
+import {ensureSocketConnected} from "@/utils/helpers/socketConnection";
 
 const RESPONSE_TIMEOUT_MS = 10_000;
 
@@ -48,7 +50,7 @@ export function useTipUpdate(
             : "Your booking no longer has a tip.",
         position: "top",
         visibilityTime: 3_000,
-        topOffset: 50,
+        topOffset: TOAST_TOP_OFFSET,
       });
     };
 
@@ -65,7 +67,7 @@ export function useTipUpdate(
         text2: payload.message,
         position: "top",
         visibilityTime: 5_000,
-        topOffset: 50,
+        topOffset: TOAST_TOP_OFFSET,
       });
     };
 
@@ -87,6 +89,8 @@ export function useTipUpdate(
   const submit = useCallback(
     (amount: number) => {
       if (!bookingId || pendingRef.current) return;
+      // Tapped in the tip sheet (a Modal).
+      if (!ensureSocketConnected(socket, {inModal: true})) return;
       pendingRef.current = true;
       setPending(true);
       socket.emit("updateTip", {bookingId, amount});
@@ -99,7 +103,7 @@ export function useTipUpdate(
           text2: "Check your connection and try again.",
           position: "top",
           visibilityTime: 4_000,
-          topOffset: 50,
+          topOffset: TOAST_TOP_OFFSET,
         });
       }, RESPONSE_TIMEOUT_MS);
     },

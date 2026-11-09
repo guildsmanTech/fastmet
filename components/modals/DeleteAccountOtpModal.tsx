@@ -1,6 +1,7 @@
 import {sendOTPAccountDeletion} from "@/api/accountDeletion";
 import {Countdown} from "@/components/Timers";
 import {formatPHNumber} from "@/utils/helpers/format";
+import {REQUEST_TIMEOUT_MS} from "@/utils/helpers/network";
 import {Ionicons} from "@expo/vector-icons";
 import axios from "axios";
 import {useEffect, useRef, useState} from "react";
@@ -134,6 +135,7 @@ export default function DeleteAccountOtpModal({
       const {data} = await axios.post<{success: boolean; verifyToken: string}>(
         `${process.env.EXPO_PUBLIC_BASE_URL}/api/auth/verify-otp`,
         {phoneNumber, otpCode},
+        {timeout: REQUEST_TIMEOUT_MS},
       );
       onVerifySuccess(data.verifyToken);
     } catch (err: any) {

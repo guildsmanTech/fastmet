@@ -9,6 +9,10 @@ import {
 } from "@/utils/helpers/authGuardErrors";
 import { getDeviceId } from "@/utils/helpers/deviceId";
 import { formatPHNumber } from "@/utils/helpers/format";
+import {
+  REQUEST_TIMEOUT_MS,
+  SEND_OTP_TIMEOUT_MS,
+} from "@/utils/helpers/network";
 import { Ionicons } from "@expo/vector-icons";
 import axios from "axios";
 import { Href, router } from "expo-router";
@@ -24,6 +28,7 @@ import {
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import Toast from "react-native-toast-message";
+import {TOAST_TOP_OFFSET} from "@/config/toastOffset";
 
 export const RESEND_TIMEOUT_SECONDS = 60;
 export const RESEND_KEY = "resend_available_at";
@@ -120,6 +125,8 @@ export default function PhoneOTPScreen() {
           phoneNumber: useAppStore.getState().phoneNumber,
           deviceId,
         },
+        // The server sends the SMS before answering.
+        { timeout: SEND_OTP_TIMEOUT_MS },
       );
 
       const availableAt = Date.now() + RESEND_TIMEOUT_SECONDS * 1000;
@@ -138,7 +145,7 @@ export default function PhoneOTPScreen() {
         text2: "Please check your messages",
         position: "top",
         visibilityTime: 5000,
-        topOffset: 50,
+        topOffset: TOAST_TOP_OFFSET,
       });
     } catch (error: any) {
       if (
@@ -211,7 +218,10 @@ export default function PhoneOTPScreen() {
       const { data } = await axios.post<LoginResponse>(
         `${process.env.EXPO_PUBLIC_BASE_URL}/api/client/auth/login`,
         { deviceId },
-        { headers: { Authorization: `Bearer ${verifyToken}` } },
+        {
+          headers: { Authorization: `Bearer ${verifyToken}` },
+          timeout: REQUEST_TIMEOUT_MS,
+        },
       );
 
       if (data.success) {
@@ -241,7 +251,7 @@ export default function PhoneOTPScreen() {
             position: "top",
             visibilityTime: 5_000,
             swipeable: true,
-            topOffset: 50,
+            topOffset: TOAST_TOP_OFFSET,
           });
           router.replace({
             pathname: "/(auth)/account-pending-deletion",
@@ -270,7 +280,7 @@ export default function PhoneOTPScreen() {
             position: "top",
             visibilityTime: 5_000,
             swipeable: true,
-            topOffset: 50,
+            topOffset: TOAST_TOP_OFFSET,
           });
         } else if (step < 2) {
           Toast.show({
@@ -280,7 +290,7 @@ export default function PhoneOTPScreen() {
             position: "top",
             visibilityTime: 5_000,
             swipeable: true,
-            topOffset: 50,
+            topOffset: TOAST_TOP_OFFSET,
           });
           router.replace("/(auth)/profile-register");
         } else if (step < 3) {
@@ -291,7 +301,7 @@ export default function PhoneOTPScreen() {
             position: "top",
             visibilityTime: 5_000,
             swipeable: true,
-            topOffset: 50,
+            topOffset: TOAST_TOP_OFFSET,
           });
           router.replace("/(auth)/face-verification" as Href);
         } else if (status === "rejected") {
@@ -304,7 +314,7 @@ export default function PhoneOTPScreen() {
             position: "top",
             visibilityTime: 5_000,
             swipeable: true,
-            topOffset: 50,
+            topOffset: TOAST_TOP_OFFSET,
           });
         }
 
@@ -370,10 +380,14 @@ export default function PhoneOTPScreen() {
       const { data: otpData } = await axios.post<{
         success: boolean;
         verifyToken: string;
-      }>(`${process.env.EXPO_PUBLIC_BASE_URL}/api/auth/verify-otp`, {
-        phoneNumber: useAppStore.getState().phoneNumber,
-        otpCode,
-      });
+      }>(
+        `${process.env.EXPO_PUBLIC_BASE_URL}/api/auth/verify-otp`,
+        {
+          phoneNumber: useAppStore.getState().phoneNumber,
+          otpCode,
+        },
+        { timeout: REQUEST_TIMEOUT_MS },
+      );
       verifyToken = otpData.verifyToken;
     } catch (error: any) {
       const statusCode: number | undefined = error.response?.status;

@@ -1,6 +1,7 @@
 import api from "@/lib/axios";
 import {Booking} from "@/types/book";
 import {Report, ReportReply, ReportSubmission} from "@/types/report";
+import {UPLOAD_TIMEOUT_MS} from "@/utils/helpers/network";
 
 export const reportAPI = {
   // Get eligible bookings for filing reports
@@ -30,6 +31,7 @@ export const reportAPI = {
       headers: {
         "Content-Type": "multipart/form-data",
       },
+      timeout: UPLOAD_TIMEOUT_MS,
     });
 
     return response.data;

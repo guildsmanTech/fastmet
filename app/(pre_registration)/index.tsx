@@ -1,3 +1,4 @@
+import DarkStatusBar from "@/components/DarkStatusBar";
 import React, {useState} from "react";
 import {ActivityIndicator, Platform, StyleSheet, View} from "react-native";
 import {useSafeAreaInsets} from "react-native-safe-area-context";
@@ -12,10 +13,14 @@ export default function UserPreRegistrationScreen() {
     <View
       style={{
         flex: 1,
+        // iOS: the page's 20px top pad is less than the notch / Dynamic
+        // Island (47–62pt), so keep the page below it.
+        paddingTop: Platform.OS === "ios" ? inset.top : 0,
         paddingBottom: inset.bottom,
         backgroundColor: "white",
       }}
     >
+      <DarkStatusBar />
       {loading && (
         <View
           style={{

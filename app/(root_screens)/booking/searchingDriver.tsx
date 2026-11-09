@@ -6,6 +6,7 @@ import {useBookingSettings} from "@/hooks/useBookingSettings";
 import {useTipUpdate} from "@/hooks/useTipUpdate";
 import {getBookingById, getBookingOffers} from "@/api/book";
 import {describeOfferWorkload} from "@/utils/helpers/driverWorkload";
+import {ensureSocketConnected} from "@/utils/helpers/socketConnection";
 import {queryClient} from "@/lib/queryClient";
 import {useSocket} from "@/sockets/context/SocketProvider";
 import {useAppStore} from "@/store/useAppStore";
@@ -36,6 +37,7 @@ import {
 } from "react-native";
 import {useSafeAreaInsets} from "react-native-safe-area-context";
 import Toast from "react-native-toast-message";
+import {TOAST_TOP_OFFSET} from "@/config/toastOffset";
 
 const AnimatedView = cssInterop(Animated.View, {className: "style"});
 
@@ -204,7 +206,7 @@ export default function SearchingDriver() {
         text2: "This booking is no longer available. Please try again.",
         position: "top",
         visibilityTime: 5_000,
-        topOffset: 50,
+        topOffset: TOAST_TOP_OFFSET,
       });
       exitToDrawer("/(drawer)/book");
     }
@@ -323,7 +325,7 @@ export default function SearchingDriver() {
         position: "top",
         visibilityTime: 5_000,
         swipeable: true,
-        topOffset: 50,
+        topOffset: TOAST_TOP_OFFSET,
       });
     };
 
@@ -337,7 +339,7 @@ export default function SearchingDriver() {
         position: "top",
         visibilityTime: 10_000,
         swipeable: true,
-        topOffset: 50,
+        topOffset: TOAST_TOP_OFFSET,
       });
       setSelectedDriver(null);
       invalidateBookingLists();
@@ -379,7 +381,7 @@ export default function SearchingDriver() {
         position: "top",
         visibilityTime: 10_000,
         swipeable: true,
-        topOffset: 50,
+        topOffset: TOAST_TOP_OFFSET,
       });
 
       invalidateBookingLists();
@@ -418,7 +420,7 @@ export default function SearchingDriver() {
           position: "top",
           visibilityTime: 5_000,
           swipeable: true,
-          topOffset: 50,
+          topOffset: TOAST_TOP_OFFSET,
         });
         const failedId = selectedDriverRef.current?.id;
         setSelectedDriver(null);
@@ -435,7 +437,7 @@ export default function SearchingDriver() {
         position: "top",
         visibilityTime: 5_000,
         swipeable: true,
-        topOffset: 50,
+        topOffset: TOAST_TOP_OFFSET,
       });
       exitToDrawer("/(drawer)/book");
     };
@@ -466,7 +468,7 @@ export default function SearchingDriver() {
         position: "top",
         visibilityTime: 5_000,
         swipeable: true,
-        topOffset: 50,
+        topOffset: TOAST_TOP_OFFSET,
       });
       useAppStore.getState().setUnreadNotificationCount(unreadNotifications);
 
@@ -583,7 +585,7 @@ export default function SearchingDriver() {
           position: "top",
           visibilityTime: 6_000,
           swipeable: true,
-          topOffset: 50,
+          topOffset: TOAST_TOP_OFFSET,
         });
       }
 
@@ -621,7 +623,7 @@ export default function SearchingDriver() {
         position: "top",
         visibilityTime: 6_000,
         swipeable: true,
-        topOffset: 50,
+        topOffset: TOAST_TOP_OFFSET,
       });
     };
 
@@ -642,7 +644,7 @@ export default function SearchingDriver() {
         text2: "Check your connection and try again.",
         position: "top",
         visibilityTime: 5_000,
-        topOffset: 50,
+        topOffset: TOAST_TOP_OFFSET,
       });
       return;
     }
@@ -660,7 +662,7 @@ export default function SearchingDriver() {
         text2: "We couldn't confirm the driver. Please try again.",
         position: "top",
         visibilityTime: 5_000,
-        topOffset: 50,
+        topOffset: TOAST_TOP_OFFSET,
       });
       // It may have gone through with the reply lost.
       void resyncBookingState();
@@ -685,6 +687,7 @@ export default function SearchingDriver() {
           text: "Yes",
           style: "destructive",
           onPress: () => {
+            if (!ensureSocketConnected(socket)) return;
             cancelRequestedRef.current = true;
             socket.emit("cancelBookingRequest", {bookingId});
           },
@@ -934,6 +937,8 @@ const DriverListCard = ({
 
   const acceptDriver = useCallback(() => {
     if (!selectedDriver) return;
+    // Tapped in the driver details Modal.
+    if (!ensureSocketConnected(socket, {inModal: true})) return;
 
     if (isPooling) {
       socket.emit("acceptPoolingOffer", {
@@ -953,6 +958,7 @@ const DriverListCard = ({
 
   const rejectDriver = useCallback(() => {
     if (!selectedDriver) return;
+    if (!ensureSocketConnected(socket, {inModal: true})) return;
 
     socket.emit("rejectOffer", {
       driverId: selectedDriver.id,

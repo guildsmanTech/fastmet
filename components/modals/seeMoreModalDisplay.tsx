@@ -216,7 +216,10 @@ export default function SeeMoreModalDisplay({
                     <Pressable
                       className="items-center active:scale-110"
                       hitSlop={20}
-                      onPress={() =>
+                      onPress={() => {
+                        // iOS keeps a Modal on top of screens pushed under
+                        // it, so the chat would open hidden behind this one.
+                        if (Platform.OS === "ios") onClose();
                         router.push({
                           pathname: "/message",
                           params: {
@@ -225,8 +228,8 @@ export default function SeeMoreModalDisplay({
                               data.driver.id,
                             ),
                           },
-                        })
-                      }
+                        });
+                      }}
                     >
                       <Ionicons
                         name="chatbubble-ellipses"

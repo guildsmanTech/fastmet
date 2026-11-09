@@ -1,5 +1,6 @@
 import api from "@/lib/axios";
 import type {RouteData} from "@/types/book";
+import {REQUEST_TIMEOUT_MS} from "@/utils/helpers/network";
 import axios from "axios";
 
 const publicPricingUrl = `${process.env.EXPO_PUBLIC_BASE_URL}/api/pricing`;
@@ -42,6 +43,7 @@ export const fetchEstimate = async (
   const res = await axios.post<QuoteResponse>(
     `${publicPricingUrl}/estimate`,
     body,
+    {timeout: REQUEST_TIMEOUT_MS},
   );
   return res.data;
 };
@@ -55,6 +57,7 @@ export const fetchRoutePreview = async (
   const res = await axios.post<RoutePreviewResponse>(
     `${publicPricingUrl}/route`,
     {pickUp: {coords: pickUp}, dropOff: {coords: dropOff}, allowExpressway},
+    {timeout: REQUEST_TIMEOUT_MS},
   );
   return res.data;
 };

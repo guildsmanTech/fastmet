@@ -7,6 +7,7 @@ import {
 import {fetchRoutePreview, isClientPricingError} from "@/api/pricing";
 import {LocationDetails} from "@/types/book";
 import {decodePolyline} from "@/utils/helpers/polyline";
+import {isTimeoutError} from "@/utils/helpers/network";
 import {
   keepPreviousData,
   useInfiniteQuery,
@@ -76,7 +77,10 @@ export const useRoutePreview = (
     gcTime: 1000 * 60 * 60,
     // Keep the old line on screen while a toll toggle loads the new one.
     placeholderData: keepPreviousData,
-    retry: (count, err) => count < 1 && !isClientPricingError(err),
+    // book.tsx shows the full-screen loader while this runs: a timed-out
+    // request is not retried, so a dead connection doesn't double the wait.
+    retry: (count, err) =>
+      count < 1 && !isClientPricingError(err) && !isTimeoutError(err),
   });
 };
 

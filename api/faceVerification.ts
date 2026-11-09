@@ -33,9 +33,11 @@ export const startFaceVerification = async (): Promise<string> => {
 export const completeFaceVerification = async (
   sessionId: string,
 ): Promise<FaceVerificationResult> => {
+  // The server compares faces before answering: allow longer than usual.
   const res = await api.post<FaceVerificationResult>(
     "/face-verification/complete",
     {sessionId},
+    {timeout: 60_000},
   );
   return res.data;
 };

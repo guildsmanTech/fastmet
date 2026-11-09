@@ -1,6 +1,13 @@
 import {Ionicons} from "@expo/vector-icons";
 import React from "react";
-import {Text, View} from "react-native";
+import {Platform, Text, View} from "react-native";
+
+const SHADOW = {
+  shadowColor: "#E8781A",
+  shadowOffset: {width: 0, height: 2},
+  shadowOpacity: 0.35,
+  shadowRadius: 4,
+};
 
 /**
  * Premium "Pre-Registered" badge — NativeWind version, no expo-linear-gradient.
@@ -10,16 +17,11 @@ import {Text, View} from "react-native";
  * inline since NativeWind's shadow-* utilities don't cover colored shadows.
  */
 export function PreRegBadge() {
-  return (
+  const isIos = Platform.OS === "ios";
+  const pill = (
     <View
       className="flex-row items-center px-2 py-[3px] rounded-full bg-[#FFA840] border-[0.5px] border-[#6B3F0040] overflow-hidden"
-      style={{
-        shadowColor: "#E8781A",
-        shadowOffset: {width: 0, height: 2},
-        shadowOpacity: 0.35,
-        shadowRadius: 4,
-        elevation: 3,
-      }}
+      style={isIos ? undefined : {...SHADOW, elevation: 3}}
     >
       <View className="absolute top-0 left-0 right-0 h-[45%] bg-white/35 rounded-t-full" />
       <Ionicons
@@ -31,6 +33,16 @@ export function PreRegBadge() {
       <Text className="text-[10px] font-extrabold text-[#6B3F00] tracking-wide">
         PRE-REG
       </Text>
+    </View>
+  );
+
+  if (!isIos) return pill;
+
+  // iOS drops a view's shadow when it clips its children (overflow-hidden,
+  // needed for the highlight strip), so the shadow sits on a wrapper.
+  return (
+    <View className="rounded-full bg-[#FFA840]" style={SHADOW}>
+      {pill}
     </View>
   );
 }

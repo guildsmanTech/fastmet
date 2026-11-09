@@ -6,6 +6,7 @@ import {openChat} from "@/utils/helpers/openChat";
 import {isAxiosError} from "axios";
 import {router, type Href} from "expo-router";
 import Toast from "react-native-toast-message";
+import {TOAST_TOP_OFFSET} from "@/config/toastOffset";
 
 type NotificationData = Record<string, unknown> | undefined | null;
 
@@ -33,7 +34,7 @@ async function openOfferedBooking(
         text2: "This booking no longer exists.",
         position: "top",
         visibilityTime: 5_000,
-        topOffset: 50,
+        topOffset: TOAST_TOP_OFFSET,
       });
       return;
     }
@@ -62,7 +63,7 @@ async function openOfferedBooking(
         text2: "This driver offer is no longer available.",
         position: "top",
         visibilityTime: 5_000,
-        topOffset: 50,
+        topOffset: TOAST_TOP_OFFSET,
       });
       router.dismissTo(endedTab);
       return;

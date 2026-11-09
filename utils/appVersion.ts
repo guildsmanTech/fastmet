@@ -1,7 +1,8 @@
 import * as Application from "expo-application";
 import {Platform} from "react-native";
 
-// Build = Android versionCode (EAS autoIncrement). The version name in
+// Build = Android versionCode / iOS build number (CFBundleVersion), both from
+// EAS autoIncrement, counted separately per platform. The version name in
 // app.config.js is always "1.0.0", so it can't tell builds apart.
 
 export type UpdateDecision = "allow" | "soft" | "force";
@@ -14,9 +15,11 @@ function parseBuild(raw: string | null | undefined): number | null {
 
 export const INSTALLED_BUILD = parseBuild(Application.nativeBuildVersion);
 
-/** The update check only runs on Android release builds with a known build. */
+/** The update check only runs on Android/iOS release builds with a known build. */
 export const isUpdateCheckEnabled = () =>
-  Platform.OS === "android" && !__DEV__ && INSTALLED_BUILD !== null;
+  (Platform.OS === "android" || Platform.OS === "ios") &&
+  !__DEV__ &&
+  INSTALLED_BUILD !== null;
 
 export function evaluateBuild(
   build: number | null,

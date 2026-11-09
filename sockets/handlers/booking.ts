@@ -12,6 +12,7 @@ import {updateNotificationHelper} from "@/utils/helpers/query";
 import {NOTIFICATION_TYPES} from "@/utils/notification";
 import Toast from "react-native-toast-message";
 import {Socket} from "socket.io-client";
+import {TOAST_TOP_OFFSET} from "@/config/toastOffset";
 
 export const acceptanceRequestedSchedule = (socket: Socket) => {
   const handleAcceptanceRequestedSchedule = ({
@@ -185,7 +186,7 @@ export const driverUnavailable = (socket: Socket) => {
         position: "top",
         visibilityTime: 4000,
         swipeable: true,
-        topOffset: 50,
+        topOffset: TOAST_TOP_OFFSET,
       });
     }
 
@@ -231,7 +232,7 @@ export const rescheduleDriverResponse = (socket: Socket) => {
       position: "top",
       visibilityTime: 5500,
       swipeable: true,
-      topOffset: 50,
+      topOffset: TOAST_TOP_OFFSET,
     });
     void bookingId;
   };
@@ -249,7 +250,7 @@ export const rescheduleDriverResponse = (socket: Socket) => {
       position: "top",
       visibilityTime: 4000,
       swipeable: true,
-      topOffset: 50,
+      topOffset: TOAST_TOP_OFFSET,
     });
     void bookingId;
   };
@@ -328,7 +329,7 @@ export const scheduledReminder = (socket: Socket) => {
       position: "top",
       visibilityTime: 8000,
       swipeable: true,
-      topOffset: 50,
+      topOffset: TOAST_TOP_OFFSET,
     });
   };
 
@@ -501,7 +502,7 @@ export const bookingCancelled = (socket: Socket) => {
             ? "Your driver is no longer available. Please book again."
             : payload?.message || "Driver cancelled the booking",
       position: "top",
-      topOffset: 50,
+      topOffset: TOAST_TOP_OFFSET,
       visibilityTime: 5000,
     });
   };
@@ -523,7 +524,7 @@ export const bookingNeedsContinuance = (socket: Socket) => {
       text1: "Finding a replacement driver",
       text2: "No action needed. Your price stays the same.",
       position: "top",
-      topOffset: 50,
+      topOffset: TOAST_TOP_OFFSET,
       visibilityTime: 8000,
     });
   };
@@ -541,7 +542,7 @@ export const bookingDriverReassigned = (socket: Socket) => {
       text1: "New driver assigned",
       text2: "A replacement driver is continuing your delivery.",
       position: "top",
-      topOffset: 50,
+      topOffset: TOAST_TOP_OFFSET,
     });
   };
   socket.on("bookingDriverReassigned", handler);
@@ -631,7 +632,7 @@ export const continuanceCancelledClient = (socket: Socket) => {
           ? "Your original driver will continue the delivery."
           : "No replacement found. Your original driver will continue.",
       position: "top",
-      topOffset: 50,
+      topOffset: TOAST_TOP_OFFSET,
       visibilityTime: 4000,
     });
   };

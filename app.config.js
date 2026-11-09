@@ -26,8 +26,15 @@ export default {
       // iPhone-only: iPads run it in iPhone mode, portrait, as tested.
       supportsTablet: false,
       bundleIdentifier: "com.guildsman.fastmet",
+      // The UI is light-only. In iOS dark mode, `dark:` classes, default
+      // placeholders, alerts and the keyboard would follow the system.
+      userInterfaceStyle: "light",
       infoPlist: {
         ITSAppUsesNonExemptEncryption: false,
+        // Light status bar text on the navy splash. RN's <StatusBar> sets it
+        // per screen after that, which needs the VC-based setting off.
+        UIStatusBarStyle: "UIStatusBarStyleLightContent",
+        UIViewControllerBasedStatusBarAppearance: false,
         // No background location in the customer app (App Review 2.5.4).
         UIBackgroundModes: ["remote-notification"],
         NSLocationWhenInUseUsageDescription: LOCATION_PERMISSION_TEXT,

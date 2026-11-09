@@ -17,6 +17,7 @@ import {
   getFastCurrentPosition,
 } from "@/utils/helpers/location";
 import { getArray, pushToArray } from "@/utils/helpers/recentPlaceStorage";
+import { fetchWithTimeout } from "@/utils/helpers/network";
 import * as Contacts from "expo-contacts";
 import * as Location from "expo-location";
 import { router } from "expo-router";
@@ -152,7 +153,7 @@ async function reverseGeocode(
   lng: number,
 ): Promise<{ name: string; address: string; city: string | null } | null> {
   try {
-    const response = await fetch(
+    const response = await fetchWithTimeout(
       `https://maps.googleapis.com/maps/api/geocode/json?latlng=${lat},${lng}&key=${GOOGLE_MAPS_API_KEY}`,
     );
     const data = await response.json();

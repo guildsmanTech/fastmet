@@ -1,3 +1,4 @@
+import DarkStatusBar from "@/components/DarkStatusBar";
 import SheetButton from "@/components/maps/SheetButton";
 import {useAppStore} from "@/store/useAppStore";
 import {openGallery, takePhoto} from "@/utils/helpers/imagePicker";
@@ -118,6 +119,7 @@ export default function AdditionalInfo() {
 
   return (
     <SafeAreaView style={{flex: 1, backgroundColor: "white"}}>
+      <DarkStatusBar />
       {/* Header */}
       <View className="relative flex-row justify-center items-center px-6 pt-2 pb-4">
         <Pressable

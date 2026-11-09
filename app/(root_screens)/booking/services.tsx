@@ -1,3 +1,4 @@
+import DarkStatusBar from "@/components/DarkStatusBar";
 import SheetButton from "@/components/maps/SheetButton";
 import {useBookingQuote} from "@/hooks/useBookingQuote";
 import {useAppStore} from "@/store/useAppStore";
@@ -27,6 +28,7 @@ const Services = () => {
 
   return (
     <SafeAreaView style={{flex: 1, backgroundColor: "white"}}>
+      <DarkStatusBar />
       <View className="relative flex-row items-center justify-center px-6 pt-2 pb-4">
         <Pressable
           className="absolute left-5 top-1.5"

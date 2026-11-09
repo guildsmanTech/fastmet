@@ -1,4 +1,5 @@
 import { IVehicleType } from "@/types/vehicle";
+import { fetchWithTimeout } from "@/utils/helpers/network";
 import { StateCreator } from "zustand";
 
 export interface VehicleSlice {
@@ -17,7 +18,7 @@ export const createVehicleSlice: StateCreator<VehicleSlice> = (set) => ({
   fetchVehicles: async () => {
     set({ vehicleLoading: true, vehicleError: null });
     try {
-      const res = await fetch(
+      const res = await fetchWithTimeout(
         `${process.env.EXPO_PUBLIC_BASE_URL}/api/vehicles?includeInactive=false`,
         {
           method: "GET",

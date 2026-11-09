@@ -13,6 +13,7 @@ import {hasProfile} from "@/utils/helpers/onboarding";
 import {Ionicons} from "@expo/vector-icons";
 import {DrawerContentScrollView, DrawerItem} from "@react-navigation/drawer";
 import {DrawerActions} from "@react-navigation/native";
+import {onlineManager} from "@tanstack/react-query";
 import {router, useFocusEffect} from "expo-router";
 import {Drawer} from "expo-router/drawer";
 import {useCallback, useEffect, useState} from "react";
@@ -136,6 +137,23 @@ export default function DrawerLayout() {
     useAppStore.getState().fetchBookingTypes();
     useAppStore.getState().fetchVehicles();
   }, []);
+
+  // Back online: reload the lists that failed while offline. Fires only on
+  // an offline-to-online change, and never when NetInfo is missing.
+  useEffect(
+    () =>
+      onlineManager.subscribe((online) => {
+        if (!online) return;
+        const state = useAppStore.getState();
+        if (state.bookingTypesError && !state.bookingTypesLoading) {
+          void state.fetchBookingTypes();
+        }
+        if (state.vehicleError && !state.vehicleLoading) {
+          void state.fetchVehicles();
+        }
+      }),
+    [],
+  );
 
   // useEffect(() => {
   //   if (notification) {

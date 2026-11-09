@@ -1,5 +1,6 @@
 import * as SecureStore from "expo-secure-store";
 import { PersistStorage, StorageValue } from "zustand/middleware";
+import { clearKeychainOnFreshInstall } from "./reinstallGuard";
 
 /**
  * zustand persist storage on SecureStore. SecureStore warns above 2048 bytes
@@ -52,6 +53,9 @@ export const createSecureStorage = <T extends object>(
   return {
     getItem: async (name) => {
       try {
+        // iOS: drop Keychain entries a deleted install left behind before
+        // reading them (no-op on Android).
+        await clearKeychainOnFreshInstall();
         const [auth, data] = await Promise.all([
           read(authKey(name)),
           read(dataKey(name)),
@@ -74,6 +78,8 @@ export const createSecureStorage = <T extends object>(
       }
     },
     setItem: async (name, value) => {
+      // Never write before that cleanup, or it could delete the write.
+      await clearKeychainOnFreshInstall();
       await save(name, value);
     },
     removeItem: async (name) => {

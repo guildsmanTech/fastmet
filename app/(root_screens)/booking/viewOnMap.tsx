@@ -14,7 +14,12 @@ import {useAppStore} from "@/store/useAppStore";
 import {createConversationId} from "@/utils/helpers/booking";
 import {openChat as openChatScreen} from "@/utils/helpers/openChat";
 import {Ionicons} from "@expo/vector-icons";
-import {router, useFocusEffect, useLocalSearchParams} from "expo-router";
+import {
+  router,
+  useFocusEffect,
+  useLocalSearchParams,
+  useNavigation,
+} from "expo-router";
 import React, {useCallback, useEffect, useMemo, useRef, useState} from "react";
 import {
   ActivityIndicator,
@@ -191,6 +196,28 @@ export default function ViewOnMap() {
       });
       return () => sub.remove();
     }, [handleBack]),
+  );
+
+  // iOS has no back button to catch, and a swipe back skips handleBack: after
+  // a booking starts it lands on whatever is under the booking flow (usually
+  // Book). The swipe is handled by whichever stack can pop, so turn it off on
+  // this screen and the two that hold it; back then goes through the header
+  // button. Opened from the Request tab, a swipe already does what
+  // handleBack does, so it stays on.
+  const navigation = useNavigation();
+  useFocusEffect(
+    useCallback(() => {
+      if (Platform.OS !== "ios" || shouldGoBack === "true") return;
+      const holders = [
+        navigation,
+        navigation.getParent(),
+        navigation.getParent()?.getParent(),
+      ].filter((nav) => nav !== undefined);
+      const swipeOff = {gestureEnabled: false};
+      const swipeOn = {gestureEnabled: true};
+      holders.forEach((nav) => nav.setOptions(swipeOff));
+      return () => holders.forEach((nav) => nav.setOptions(swipeOn));
+    }, [navigation, shouldGoBack]),
   );
 
   if (leavingTo) {

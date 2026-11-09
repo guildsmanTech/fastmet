@@ -11,6 +11,7 @@ import {
   isAllowedEmailDomain,
 } from "@/utils/helpers/emailDomain";
 import { openGallery } from "@/utils/helpers/imagePicker";
+import { UPLOAD_TIMEOUT_MS } from "@/utils/helpers/network";
 import { validateForm } from "@/utils/helpers/validateForm";
 import { Ionicons } from "@expo/vector-icons";
 import { isAxiosError } from "axios";
@@ -110,6 +111,7 @@ export default function ProfileRegistration() {
           "Content-Type": "multipart/form-data",
           Authorization: `Bearer ${useAppStore.getState().token}`,
         },
+        timeout: UPLOAD_TIMEOUT_MS,
       });
 
       if (response.data.success) {

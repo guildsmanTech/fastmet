@@ -4,6 +4,8 @@ import {Ionicons} from "@expo/vector-icons";
 import React, {useEffect, useRef, useState} from "react";
 import {ActivityIndicator, Alert, Pressable, Text, View} from "react-native";
 import Toast from "react-native-toast-message";
+import {TOAST_TOP_OFFSET} from "@/config/toastOffset";
+import {ensureSocketConnected} from "@/utils/helpers/socketConnection";
 
 interface CancelBookingButtonProps {
   bookingId: string;
@@ -36,6 +38,8 @@ export default function CancelBookingButton({
 
   const requestCancel = () => {
     if (stopRequestRef.current) return;
+    // Alert, like this button's other errors.
+    if (!ensureSocketConnected(socket, {inModal: true})) return;
     setIsCancelling(true);
 
     const handleSuccess = (payload?: {bookingId?: string}) => {
@@ -49,7 +53,7 @@ export default function CancelBookingButton({
         text2:
           "You can report the driver as a no-show through the Customer Support page.",
         position: "top",
-        topOffset: 50,
+        topOffset: TOAST_TOP_OFFSET,
       });
 
       onCancelled?.();

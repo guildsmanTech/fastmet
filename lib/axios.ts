@@ -8,6 +8,7 @@ import {queryClient} from "@/lib/queryClient";
 import {disconnectSocket} from "@/sockets/socket";
 import {useAppStore} from "@/store/useAppStore";
 import {versionHeaders} from "@/utils/appVersion";
+import {isTimeoutError, REQUEST_TIMEOUT_MS} from "@/utils/helpers/network";
 import {clearPushRegistrationCache} from "@/utils/helpers/pushRegistration";
 import axios, {InternalAxiosRequestConfig, isAxiosError} from "axios";
 import {Href, router} from "expo-router";
@@ -22,6 +23,8 @@ const LOGOUT_TIMEOUT_MS = 5000;
 const api = axios.create({
   baseURL: apiUrl,
   headers: {"Content-Type": "application/json"},
+  // Uploads pass a longer timeout per request.
+  timeout: REQUEST_TIMEOUT_MS,
 });
 
 /**
@@ -216,6 +219,12 @@ api.interceptors.request.use(
 api.interceptors.response.use(
   (response) => response,
   async (error) => {
+    // Callers that show `error.message` would print "timeout of 20000ms exceeded".
+    if (isTimeoutError(error)) {
+      error.message =
+        "The request timed out. Check your connection and try again.";
+    }
+
     const data = error.response?.data;
     const status = error.response?.status;
     const originalRequest = error.config;

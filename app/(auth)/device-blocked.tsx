@@ -13,6 +13,8 @@ import {
 } from "react-native";
 import {SafeAreaView} from "react-native-safe-area-context";
 import Toast from "react-native-toast-message";
+import {TOAST_TOP_OFFSET} from "@/config/toastOffset";
+import {REQUEST_TIMEOUT_MS} from "@/utils/helpers/network";
 
 export default function DeviceBlockedScreen() {
   const {
@@ -47,6 +49,7 @@ export default function DeviceBlockedScreen() {
           phoneNumber,
           message: message.trim(),
         },
+        {timeout: REQUEST_TIMEOUT_MS},
       );
 
       setRequestStatus("pending");
@@ -58,7 +61,7 @@ export default function DeviceBlockedScreen() {
         text2: "We'll notify you once admin reviews your request.",
         position: "top",
         visibilityTime: 5000,
-        topOffset: 50,
+        topOffset: TOAST_TOP_OFFSET,
       });
     } catch (error: any) {
       const errorMessage: string | undefined = error.response?.data?.error;

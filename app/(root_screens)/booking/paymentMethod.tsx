@@ -1,3 +1,4 @@
+import DarkStatusBar from "@/components/DarkStatusBar";
 import ScanDriverQrModal from "@/components/qr/ScanDriverQrModal";
 import VoucherPickerModal from "@/components/voucher/VoucherPickerModal";
 import {useAuth} from "@/hooks/useAuth";
@@ -14,6 +15,11 @@ import {getBookingOptionName} from "@/utils/helpers/bookingType";
 import {isQuoteRedeemable} from "@/utils/helpers/quote";
 import {uploadBookingImages} from "@/utils/helpers/imagePicker";
 import {withNetworkRetry} from "@/utils/helpers/network";
+import {resyncBookings} from "@/utils/helpers/query";
+import {
+  showNotConnectedToast,
+  waitForSocketConnection,
+} from "@/utils/helpers/socketConnection";
 import {formatCurrency} from "@/utils/helpers/voucher";
 import {Ionicons} from "@expo/vector-icons";
 import {InfiniteData} from "@tanstack/react-query";
@@ -23,6 +29,10 @@ import React, {useCallback, useEffect, useRef, useState} from "react";
 import {Alert, Platform, Pressable, Text, View} from "react-native";
 import {SafeAreaView, useSafeAreaInsets} from "react-native-safe-area-context";
 import Toast from "react-native-toast-message";
+import {TOAST_TOP_OFFSET} from "@/config/toastOffset";
+
+// How long Book Now waits for a reconnecting socket before calling it offline.
+const SOCKET_WAIT_MS = 5_000;
 
 export default function PaymentMethod() {
   const insets = useSafeAreaInsets();
@@ -45,6 +55,12 @@ export default function PaymentMethod() {
 
   const {id} = useAuth();
   const socket = useSocket();
+  // A token refresh during submit (quote, upload) replaces the socket; the
+  // request must go out on the new one, where the reply listeners are.
+  const socketRef = useRef(socket);
+  useEffect(() => {
+    socketRef.current = socket;
+  }, [socket]);
   const hasNavigatedRef = useRef(false);
   const isSubmittingRef = useRef(false);
   const lastBookingRefRef = useRef<string | null>(null);
@@ -123,6 +139,14 @@ export default function PaymentMethod() {
     try {
       isSubmittingRef.current = true;
       setLoading(true);
+
+      // Offline: stop before locking a price or uploading photos.
+      if (!(await waitForSocketConnection(socketRef.current, SOCKET_WAIT_MS))) {
+        setLoading(false);
+        isSubmittingRef.current = false;
+        showNotConnectedToast();
+        return;
+      }
 
       const {
         selectedVehicle,
@@ -259,13 +283,23 @@ export default function PaymentMethod() {
         ...(driverQr && bookingType.type === "asap" ? {driverQr} : {}),
       };
 
-      // Send via socket
+      // Send via socket. Only while connected: socket.io would otherwise hold
+      // the request and create the booking at some later reconnect.
+      const liveSocket = socketRef.current;
+      if (!(await waitForSocketConnection(liveSocket, SOCKET_WAIT_MS))) {
+        setLoading(false);
+        isSubmittingRef.current = false;
+        lastBookingRefRef.current = null;
+        showNotConnectedToast();
+        return;
+      }
+
       if (bookingType.type === "asap") {
-        socket.emit("request_asap_booking", payload);
+        liveSocket.emit("request_asap_booking", payload);
       } else if (bookingType.type === "schedule") {
-        socket.emit("request_schedule_booking", payload);
+        liveSocket.emit("request_schedule_booking", payload);
       } else if (bookingType.type === "pooling") {
-        socket.emit("request_pooling_booking", payload);
+        liveSocket.emit("request_pooling_booking", payload);
       }
 
       clearSubmitTimeout();
@@ -281,6 +315,9 @@ export default function PaymentMethod() {
           position: "top",
           visibilityTime: 4000,
         });
+        // It may have gone through with the reply lost: refresh the
+        // Request tab so a created booking shows up there.
+        resyncBookings();
       }, 15000);
     } catch (error) {
       console.error("Booking submission error:", error);
@@ -384,7 +421,7 @@ export default function PaymentMethod() {
             position: "top",
             visibilityTime: 10_000,
             swipeable: true,
-            topOffset: 50,
+            topOffset: TOAST_TOP_OFFSET,
           });
         } else if (
           state.bookingType.type === "asap" ||
@@ -415,7 +452,7 @@ export default function PaymentMethod() {
               position: "top",
               visibilityTime: 8_000,
               swipeable: true,
-              topOffset: 50,
+              topOffset: TOAST_TOP_OFFSET,
             });
           }
         } else {
@@ -428,7 +465,7 @@ export default function PaymentMethod() {
             position: "top",
             visibilityTime: 5_000,
             swipeable: true,
-            topOffset: 50,
+            topOffset: TOAST_TOP_OFFSET,
           });
           queryClient.invalidateQueries({
             queryKey: ["userBookingCounts"],
@@ -592,7 +629,7 @@ export default function PaymentMethod() {
         position: "top",
         visibilityTime: 5000,
         swipeable: true,
-        topOffset: 50,
+        topOffset: TOAST_TOP_OFFSET,
       });
     };
 
@@ -604,6 +641,7 @@ export default function PaymentMethod() {
 
   return (
     <SafeAreaView style={{flex: 1, backgroundColor: "white"}}>
+      <DarkStatusBar />
       {/* header */}
       <View className="relative flex-row items-center justify-center px-6 pt-2 pb-8">
         <Pressable

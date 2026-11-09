@@ -3,19 +3,10 @@ import { Ionicons } from "@expo/vector-icons";
 import { Image } from "expo-image";
 import { router } from "expo-router";
 import { Pressable, Text, View } from "react-native";
-import { initialWindowMetrics } from "react-native-safe-area-context";
 import Toast from "react-native-toast-message";
 import { openChat } from "@/utils/helpers/openChat";
 
-/**
- * iOS default for toasts that don't pass a topOffset: just below the status
- * bar. The library default (40) sits under the Dynamic Island, whose safe
- * area is 59pt or more. The app is portrait-only, so the launch inset holds.
- */
-export const iosToastTopOffset = Math.max(
-  50,
-  initialWindowMetrics?.insets.top ?? 0,
-);
+export { iosToastTopOffset } from "./toastOffset";
 
 export const toastConfig = {
   bookingAccepted: ({ text1, text2 }: any) => (

@@ -4,6 +4,7 @@ import {performLogout} from "@/lib/axios";
 import {useLocalSearchParams, router} from "expo-router";
 import {useState} from "react";
 import Toast from "react-native-toast-message";
+import {TOAST_TOP_OFFSET} from "@/config/toastOffset";
 
 function formatScheduledDate(raw?: string | string[]) {
   const value = Array.isArray(raw) ? raw[0] : raw;
@@ -31,7 +32,7 @@ export default function AccountPendingDeletionScreen() {
         text1: "Deletion cancelled",
         text2: "Your account is active again.",
         position: "top",
-        topOffset: 50,
+        topOffset: TOAST_TOP_OFFSET,
       });
       router.replace("/(drawer)/book");
     } catch (error: any) {
@@ -41,7 +42,7 @@ export default function AccountPendingDeletionScreen() {
         text2:
           error.response?.data?.message || error.message || "Please try again.",
         position: "top",
-        topOffset: 50,
+        topOffset: TOAST_TOP_OFFSET,
       });
     } finally {
       setLoading(false);

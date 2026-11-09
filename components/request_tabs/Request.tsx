@@ -8,6 +8,7 @@ import {useAppStore} from "@/store/useAppStore";
 import {Booking, Driver, LocationDetails, RequestedDriver} from "@/types/book";
 import {formatDate} from "@/utils/helpers/date";
 import {formatLocation} from "@/utils/helpers/location";
+import {ensureSocketConnected} from "@/utils/helpers/socketConnection";
 import {Ionicons} from "@expo/vector-icons";
 import {Image} from "expo-image";
 import {pushOnce} from "@/utils/helpers/navigation";
@@ -34,6 +35,7 @@ import TipButton from "../tip/TipButton";
 import TipSheet from "../tip/TipSheet";
 import {useBookingSettings} from "@/hooks/useBookingSettings";
 import {useTipUpdate} from "@/hooks/useTipUpdate";
+import {TOAST_TOP_OFFSET} from "@/config/toastOffset";
 
 export default function RequestRoute() {
   const {modalVisible, setModalVisible, selectedRequest, handleSeeMorePress} =
@@ -140,6 +142,9 @@ export default function RequestRoute() {
   const awaitTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   // The booking this tab asked to cancel; only that cancel gets its toast.
   const cancelRequestedIdRef = useRef<string | null>(null);
+  // Mirrors the loading modal for the driver details sheet: on iOS the
+  // loading view can't show over that Modal, so the sheet shows it instead.
+  const [awaitingServer, setAwaitingServer] = useState(false);
 
   const finishAwait = useCallback(() => {
     if (!awaitTimeoutRef.current) return false;
@@ -147,12 +152,14 @@ export default function RequestRoute() {
     awaitTimeoutRef.current = null;
     cancelRequestedIdRef.current = null;
     setLoading(false);
+    setAwaitingServer(false);
     return true;
   }, [setLoading]);
 
   const startAwait = useCallback(() => {
     if (awaitTimeoutRef.current) clearTimeout(awaitTimeoutRef.current);
     setLoading(true);
+    setAwaitingServer(true);
     awaitTimeoutRef.current = setTimeout(() => {
       if (!finishAwait()) return;
       Toast.show({
@@ -161,7 +168,7 @@ export default function RequestRoute() {
         text2: "Server not responding. Please try again.",
         position: "top",
         visibilityTime: 4000,
-        topOffset: 50,
+        topOffset: TOAST_TOP_OFFSET,
       });
     }, 15000);
   }, [finishAwait, setLoading]);
@@ -202,6 +209,7 @@ export default function RequestRoute() {
 
   const handleCancelBook = () => {
     if (!selectedId) return;
+    if (!ensureSocketConnected(socket, {inModal: true})) return;
     startAwait();
     cancelRequestedIdRef.current = selectedId;
     socket.emit("cancelBookingRequest", {bookingId: selectedId});
@@ -210,6 +218,7 @@ export default function RequestRoute() {
 
   const acceptDriver = useCallback(() => {
     if (!selectedDriver?.id || !selectedDriver?.bookingId) return;
+    if (!ensureSocketConnected(socket, {inModal: true})) return;
     startAwait();
     socket.emit("acceptDriver", {
       driverId: selectedDriver.id,
@@ -220,6 +229,8 @@ export default function RequestRoute() {
 
   const rejectDriver = useCallback(() => {
     if (!selectedDriver?.id || !selectedDriver?.bookingId) return;
+
+    if (!ensureSocketConnected(socket, {inModal: true})) return;
 
     const driverId = selectedDriver.id;
     const bookingId = selectedDriver.bookingId;
@@ -286,7 +297,7 @@ export default function RequestRoute() {
         position: "top",
         visibilityTime: 3000,
         swipeable: true,
-        topOffset: 50,
+        topOffset: TOAST_TOP_OFFSET,
       });
     };
     const errorHandler = ({
@@ -309,7 +320,7 @@ export default function RequestRoute() {
         position: "top",
         visibilityTime: 5_000,
         swipeable: true,
-        topOffset: 50,
+        topOffset: TOAST_TOP_OFFSET,
       });
     };
     socket.on("bookingCancelled", bookingCancelled);
@@ -348,7 +359,7 @@ export default function RequestRoute() {
         position: "top",
         visibilityTime: 5_000,
         swipeable: true,
-        topOffset: 50,
+        topOffset: TOAST_TOP_OFFSET,
       });
 
       setSelectedFilters(["SCHEDULED"]);
@@ -574,7 +585,7 @@ export default function RequestRoute() {
                 "Your driver still needs to confirm the previous reschedule.",
               position: "top",
               visibilityTime: 4000,
-              topOffset: 50,
+              topOffset: TOAST_TOP_OFFSET,
             });
             return;
           }
@@ -626,6 +637,8 @@ export default function RequestRoute() {
           onDismiss={detailsToOffers.onDismiss}
           acceptDriver={acceptDriver}
           rejectDriver={rejectDriver}
+          // Android's loading modal already covers this sheet.
+          pending={Platform.OS === "ios" && awaitingServer}
         />
       )}
     </>

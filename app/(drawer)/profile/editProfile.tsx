@@ -11,6 +11,7 @@ import {
   isAllowedEmailDomain,
 } from "@/utils/helpers/emailDomain";
 import {openGallery} from "@/utils/helpers/imagePicker";
+import {UPLOAD_TIMEOUT_MS} from "@/utils/helpers/network";
 import {validateForm} from "@/utils/helpers/validateForm";
 import {Ionicons} from "@expo/vector-icons";
 import {useHeaderHeight} from "@react-navigation/elements";
@@ -31,6 +32,7 @@ import {
 import {Dropdown} from "react-native-element-dropdown";
 import {SafeAreaView, useSafeAreaInsets} from "react-native-safe-area-context";
 import Toast from "react-native-toast-message";
+import {TOAST_TOP_OFFSET} from "@/config/toastOffset";
 
 const EditProfile = () => {
   const {isAuthenticated} = useAuthGuard();
@@ -241,6 +243,7 @@ const EditProfile = () => {
           "Content-Type": "multipart/form-data",
           Authorization: `Bearer ${useAppStore.getState().token}`,
         },
+        timeout: UPLOAD_TIMEOUT_MS,
       });
 
       if (response.data.success) {
@@ -251,7 +254,7 @@ const EditProfile = () => {
           position: "top",
           visibilityTime: 5_000,
           swipeable: true,
-          topOffset: 50,
+          topOffset: TOAST_TOP_OFFSET,
         });
 
         const updatedData = {
@@ -277,7 +280,7 @@ const EditProfile = () => {
         position: "top",
         visibilityTime: 5_000,
         swipeable: true,
-        topOffset: 50,
+        topOffset: TOAST_TOP_OFFSET,
       });
     } finally {
       setLoading(false);

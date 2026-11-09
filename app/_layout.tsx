@@ -14,10 +14,12 @@ import {SafeAreaProvider} from "react-native-safe-area-context";
 
 import AnimatedSplash from "@/components/AnimatedSplash";
 import LoadingModal from "@/components/modals/loading";
+import OfflineBanner from "@/components/OfflineBanner";
 import UpdateGate from "@/components/UpdateGate";
 import {iosToastTopOffset, toastConfig} from "@/config/toastConfig";
 import {useAuth} from "@/hooks/useAuth";
 import {useSyncAuthMeta} from "@/hooks/useSyncAuthMeta";
+import {fetchWithTimeout} from "@/utils/helpers/network";
 import SocketProvider from "@/sockets/context/SocketProvider";
 import * as Sentry from "@sentry/react-native";
 import * as Device from "expo-device";
@@ -66,7 +68,9 @@ export default Sentry.wrap(function RootLayout() {
     // return;
     setPreRegStatus("loading");
     try {
-      const res = await fetch(
+      // Bounded, so a dead connection reaches the Retry screen instead of
+      // holding the splash screen.
+      const res = await fetchWithTimeout(
         `${process.env.EXPO_PUBLIC_BASE_URL}/api/app-config/pre-registration`,
       );
       const data = await res.json();
@@ -93,9 +97,16 @@ export default Sentry.wrap(function RootLayout() {
     return null;
   }
 
+  // iOS: the launch style (Info.plist) is light text for the navy splash, so
+  // the white fallback screens below ask for dark text. Android is unchanged.
+  const iosDarkStatusBar = Platform.OS === "ios" && (
+    <StatusBar barStyle="dark-content" />
+  );
+
   if (isEmulator) {
     return (
       <View className="items-center justify-center flex-1 px-6 bg-white">
+        {iosDarkStatusBar}
         <Text className="text-base text-center text-neutral-700 font-montserrat">
           This app cannot run on an emulator.
         </Text>
@@ -106,6 +117,7 @@ export default Sentry.wrap(function RootLayout() {
   if (preRegStatus === "error") {
     return (
       <View className="items-center justify-center flex-1 px-6 bg-white">
+        {iosDarkStatusBar}
         <Text className="mb-4 text-base text-center text-neutral-700 font-montserrat">
           Couldn&apos;t connect. Please check your connection and try again.
         </Text>
@@ -113,14 +125,30 @@ export default Sentry.wrap(function RootLayout() {
           onPress={fetchPreRegStatus}
           className="bg-[#ED8718] active:bg-[#FFA840] px-6 py-3 rounded-full"
         >
-          <Text className="font-bold text-white font-montserrat">Retry</Text>
+          {/* iOS doesn't fake bold on a single-weight custom font, so it
+              needs the bold face itself. */}
+          <Text
+            className={`text-white ${
+              Platform.OS === "ios"
+                ? "font-montserrat-bold"
+                : "font-bold font-montserrat"
+            }`}
+          >
+            Retry
+          </Text>
         </Pressable>
       </View>
     );
   }
 
   if (!splashAnimationFinished) {
-    return <AnimatedSplash onFinish={() => setSplashAnimationFinished(true)} />;
+    return (
+      <>
+        <AnimatedSplash onFinish={() => setSplashAnimationFinished(true)} />
+        {/* iOS: light text on the navy splash, also after a Retry. */}
+        {Platform.OS === "ios" && <StatusBar barStyle="light-content" />}
+      </>
+    );
   }
 
   return (
@@ -143,6 +171,8 @@ export default Sentry.wrap(function RootLayout() {
               </Stack.Protected>
             </Stack>
           </SocketProvider>
+          {/* Before Toast, so toasts draw over it. */}
+          <OfflineBanner />
           <Toast
             config={toastConfig}
             topOffset={Platform.OS === "ios" ? iosToastTopOffset : undefined}

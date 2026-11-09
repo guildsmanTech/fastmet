@@ -16,6 +16,7 @@ import { ActivityIndicator, Pressable, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Toast from "react-native-toast-message";
 import NotLoggedInModal from "../modals/notLoggedInModal";
+import {TOAST_TOP_OFFSET} from "@/config/toastOffset";
 
 const SheetButton = ({
   next,
@@ -72,7 +73,7 @@ const SheetButton = ({
         position: "top",
         visibilityTime: 5_000,
         swipeable: true,
-        topOffset: 50,
+        topOffset: TOAST_TOP_OFFSET,
       });
       router.push("/(auth)/profile-register");
       return;
@@ -86,7 +87,7 @@ const SheetButton = ({
         position: "top",
         visibilityTime: 5_000,
         swipeable: true,
-        topOffset: 50,
+        topOffset: TOAST_TOP_OFFSET,
       });
       router.push("/(auth)/face-verification" as Href);
       return;
@@ -117,7 +118,7 @@ const SheetButton = ({
         position: "top",
         visibilityTime: 5_000,
         swipeable: true,
-        topOffset: 50,
+        topOffset: TOAST_TOP_OFFSET,
       });
       return;
     }

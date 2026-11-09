@@ -20,6 +20,7 @@ import {
 import {SafeAreaView} from "react-native-safe-area-context";
 import Toast from "react-native-toast-message";
 import {WebView, WebViewMessageEvent} from "react-native-webview";
+import {TOAST_TOP_OFFSET} from "@/config/toastOffset";
 
 // Hosted by fastmet_web (/app-view/face-verification). The page runs the AWS
 // Face Liveness check and posts {type: "complete" | "cancel" | "error"} back.
@@ -219,7 +220,7 @@ export default function FaceVerification() {
           text2: "You can now book deliveries.",
           position: "top",
           visibilityTime: 4000,
-          topOffset: 50,
+          topOffset: TOAST_TOP_OFFSET,
         });
         router.replace("/(drawer)/book");
         return;

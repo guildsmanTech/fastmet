@@ -1,4 +1,5 @@
 import type {LatLng} from "react-native-maps";
+import {fetchWithTimeout} from "@/utils/helpers/network";
 
 const EARTH_RADIUS_M = 6371000;
 const toRad = (deg: number) => (deg * Math.PI) / 180;
@@ -153,7 +154,7 @@ export async function fetchDrivingRoute(
 ): Promise<DrivingRoute | null> {
   if (!apiKey) return null;
 
-  const res = await fetch(
+  const res = await fetchWithTimeout(
     "https://routes.googleapis.com/directions/v2:computeRoutes",
     {
       method: "POST",

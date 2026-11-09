@@ -5,6 +5,7 @@ import {
   INSTALLED_BUILD,
   isUpdateCheckEnabled,
   UpdateDecision,
+  versionHeaders,
 } from "@/utils/appVersion";
 
 type UpdateStatus = {
@@ -31,9 +32,10 @@ async function fetchLoggedOut(): Promise<UpdateStatus> {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
   try {
+    // x-app-platform picks the Android or iOS builds.
     const res = await fetch(
       `${process.env.EXPO_PUBLIC_BASE_URL}/api/app-config/app-version`,
-      {signal: controller.signal},
+      {signal: controller.signal, headers: versionHeaders()},
     );
     if (!res.ok) throw new Error(`app-version ${res.status}`);
     const data = await res.json();
