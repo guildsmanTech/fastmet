@@ -209,6 +209,9 @@ export default function RequestRoute() {
 
   const handleCancelBook = () => {
     if (!selectedId) return;
+    // A request is already waiting for the server (set synchronously by
+    // startAwait, so a double tap can't slip in before the loading modal).
+    if (awaitTimeoutRef.current) return;
     if (!ensureSocketConnected(socket, {inModal: true})) return;
     startAwait();
     cancelRequestedIdRef.current = selectedId;
@@ -218,6 +221,8 @@ export default function RequestRoute() {
 
   const acceptDriver = useCallback(() => {
     if (!selectedDriver?.id || !selectedDriver?.bookingId) return;
+    // Same double-tap guard as handleCancelBook.
+    if (awaitTimeoutRef.current) return;
     if (!ensureSocketConnected(socket, {inModal: true})) return;
     startAwait();
     socket.emit("acceptDriver", {

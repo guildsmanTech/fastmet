@@ -904,6 +904,9 @@ const ActionChip = ({
   );
 };
 
+// How long an unanswered ASAP accept blocks a second tap.
+const ACCEPT_RETRY_AFTER_MS = 10_000;
+
 const DriverListCard = ({
   drivers,
   handleRemoveDriver,
@@ -935,8 +938,34 @@ const DriverListCard = ({
     };
   }, [selectedId, socket, bookingId]);
 
+  // One ASAP accept per open details sheet. A double tap would send a second
+  // acceptDriver whose "Driver busy" / "Offer unavailable" reply shows an
+  // error while the first one is succeeding. The server already lets only
+  // one through; this keeps the screen from showing the losing reply.
+  const acceptInFlightRef = useRef(false);
+  const acceptResetTimerRef = useRef<ReturnType<typeof setTimeout> | null>(
+    null,
+  );
+
+  // Success and offer errors both close the sheet, which clears the guard.
+  useEffect(() => {
+    acceptInFlightRef.current = false;
+    if (acceptResetTimerRef.current) {
+      clearTimeout(acceptResetTimerRef.current);
+      acceptResetTimerRef.current = null;
+    }
+  }, [selectedId]);
+
+  useEffect(
+    () => () => {
+      if (acceptResetTimerRef.current) clearTimeout(acceptResetTimerRef.current);
+    },
+    [],
+  );
+
   const acceptDriver = useCallback(() => {
     if (!selectedDriver) return;
+    if (!isPooling && acceptInFlightRef.current) return;
     // Tapped in the driver details Modal.
     if (!ensureSocketConnected(socket, {inModal: true})) return;
 
@@ -948,6 +977,12 @@ const DriverListCard = ({
       setSelectedDriver(null);
       // Wait UI / navigation come from poolingOfferResult + poolingTripStarted
     } else {
+      acceptInFlightRef.current = true;
+      // If no reply ever comes (and the sheet stays open), allow a retry.
+      acceptResetTimerRef.current = setTimeout(() => {
+        acceptInFlightRef.current = false;
+        acceptResetTimerRef.current = null;
+      }, ACCEPT_RETRY_AFTER_MS);
       socket.emit("acceptDriver", {
         driverId: selectedDriver.id,
         bookingId,
