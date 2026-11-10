@@ -37,7 +37,7 @@ import {
 import BookingReportAction from "../BookingReportAction";
 import ImageViewer from "../ImageViewer";
 import DriverProfileSheet from "../modals/DriverProfileSheet";
-import StarDisplay from "../StarDisplay";
+import DriverPhotoPair from "../DriverPhotoPair";
 
 export default function CompletedRoute({ count }: { count: number }) {
   const { modalVisible, setModalVisible, selectedRequest, handleSeeMorePress } =
@@ -259,27 +259,16 @@ const CompletedCard = ({
           </Text>
           <View className="flex-row justify-between items-center">
             <View className="flex-row gap-2 justify-center items-center flex-1 mr-2">
-              {driver.profilePictureUrl ? (
-                <View className="w-[44px] h-[44px] rounded-full overflow-hidden">
-                  <Image
-                    source={{ uri: driver.profilePictureUrl }}
-                    style={{ width: "100%", height: "100%" }}
-                    contentFit="cover"
-                  />
-                </View>
-              ) : (
-                <Ionicons name="person-circle" size={50} color="#F7931E" />
-              )}
+              <DriverPhotoPair
+                profilePictureUrl={driver.profilePictureUrl}
+                plateImage={driver.plateImage}
+                rating={driver.rating}
+                onPressPhoto={() => onPressSeeMore()}
+              />
               <View className="flex-1">
                 <Text className="text-lg font-semibold text-gray-800 capitalize">
                   {driver.name}
                 </Text>
-                <View className="flex-row gap-2 items-center">
-                  <StarDisplay rating={driver.rating} />
-                  <Text className="text-sm font-semibold text-gray-600">
-                    ({driver.rating})
-                  </Text>
-                </View>
               </View>
             </View>
 
@@ -495,32 +484,15 @@ function SeeMoreModal({
               </Text>
               <View className="flex-row justify-between items-center">
                 <View className="flex-row gap-2 justify-center items-center flex-1 mr-2">
-                  {data.driver.profilePictureUrl ? (
-                    <Pressable
-                      className="w-[48px] h-[48px] rounded-full overflow-hidden"
-                      onPress={() =>
-                        openImageViewer(data.driver.profilePictureUrl)
-                      }
-                    >
-                      <Image
-                        source={{ uri: data.driver.profilePictureUrl }}
-                        style={{ width: "100%", height: "100%" }}
-                        contentFit="cover"
-                      />
-                    </Pressable>
-                  ) : (
-                    <Ionicons name="person-circle" size={44} color="#F7931E" />
-                  )}
+                  <DriverPhotoPair
+                    profilePictureUrl={data.driver.profilePictureUrl}
+                    plateImage={data.driver.plateImage}
+                    rating={data.driver.rating}
+                  />
                   <View className="flex-1">
                     <Text className="text-lg font-semibold text-gray-800 capitalize">
                       {data.driver.name}
                     </Text>
-                    <View className="flex-row gap-2 items-center">
-                      <StarDisplay rating={data.driver.rating} />
-                      <Text className="text-sm font-semibold text-gray-600">
-                        ({data.driver.rating})
-                      </Text>
-                    </View>
                     {onPressDriverProfile && (
                       <Pressable
                         onPress={onPressDriverProfile}

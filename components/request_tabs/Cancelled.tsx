@@ -5,7 +5,6 @@ import { useUserBookings } from "@/queries/bookingQueries";
 import { Booking, Driver } from "@/types/book";
 import { formatDate, isWithinReportWindow } from "@/utils/helpers/date";
 import { Ionicons } from "@expo/vector-icons";
-import { Image } from "expo-image";
 import { router } from "expo-router";
 import { useEffect, useState } from "react";
 import {
@@ -19,7 +18,7 @@ import {
 import BookingReportAction from "../BookingReportAction";
 import DriverProfileSheet from "../modals/DriverProfileSheet";
 import SeeMoreModalDisplay from "../modals/seeMoreModalDisplay";
-import StarDisplay from "../StarDisplay";
+import DriverPhotoPair from "../DriverPhotoPair";
 
 export default function CancelledRoute({ count }: { count: number }) {
   const { modalVisible, setModalVisible, selectedRequest, handleSeeMorePress } =
@@ -232,27 +231,16 @@ const CancelledCard = ({
             </Text>
             <View className="flex-row justify-between items-center">
               <View className="flex-row gap-2 justify-center items-center flex-1 mr-2">
-                {driver.profilePictureUrl ? (
-                  <View className="w-[44px] h-[44px] rounded-full overflow-hidden">
-                    <Image
-                      source={{ uri: driver.profilePictureUrl }}
-                      style={{ width: "100%", height: "100%" }}
-                      contentFit="cover"
-                    />
-                  </View>
-                ) : (
-                  <Ionicons name="person-circle" size={50} color="#F7931E" />
-                )}
+                <DriverPhotoPair
+                  profilePictureUrl={driver.profilePictureUrl}
+                  plateImage={driver.plateImage}
+                  rating={driver.rating}
+                  onPressPhoto={() => onPressSeeMore()}
+                />
                 <View className="flex-1">
                   <Text className="text-lg font-semibold text-gray-800 capitalize">
                     {driver.name}
                   </Text>
-                  <View className="flex-row gap-2 items-center">
-                    <StarDisplay rating={driver.rating} />
-                    <Text className="text-sm font-semibold text-gray-600">
-                      ({driver.rating})
-                    </Text>
-                  </View>
                 </View>
               </View>
 

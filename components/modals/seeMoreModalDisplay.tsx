@@ -35,7 +35,6 @@ import BookingReportAction from "../BookingReportAction";
 import DriverPhotoPair from "../DriverPhotoPair";
 import ImageViewer from "../ImageViewer";
 import PlateNumberText from "../PlateNumberText";
-import StarDisplay from "../StarDisplay";
 
 function isActiveBooking(
   booking: Booking | ActiveBooking,
@@ -180,6 +179,7 @@ export default function SeeMoreModalDisplay({
                   <DriverPhotoPair
                     profilePictureUrl={data.driver.profilePictureUrl}
                     plateImage={data.driver.plateImage}
+                    rating={data.driver.rating}
                   />
                   <View className="flex-1">
                     <Text
@@ -190,12 +190,6 @@ export default function SeeMoreModalDisplay({
                     </Text>
                     <View className="mt-0.5">
                       <PlateNumberText plateNumber={data.driver.plateNumber} />
-                    </View>
-                    <View className="flex-row items-center gap-2">
-                      <StarDisplay rating={data.driver.rating} />
-                      <Text className="text-sm font-semibold text-gray-600">
-                        ({data.driver.rating})
-                      </Text>
                     </View>
                     {onPressDriverProfile && (
                       <Pressable

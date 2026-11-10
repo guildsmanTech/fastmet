@@ -30,7 +30,7 @@ import ConfirmCancelBookingModal from "../modals/confirmCancelBookingModal";
 import DriverDetailsModal from "../modals/driverDetailsModal";
 import RescheduleModal from "../modals/rescheduleModal";
 import SeeMoreModalDisplay from "../modals/seeMoreModalDisplay";
-import StarDisplay from "../StarDisplay";
+import DriverPhotoPair from "../DriverPhotoPair";
 import TipButton from "../tip/TipButton";
 import TipSheet from "../tip/TipSheet";
 import {useBookingSettings} from "@/hooks/useBookingSettings";
@@ -769,43 +769,16 @@ const RequestCard = ({
             {/* Assigned Driver */}
             {driver && (
               <View className="flex-row items-center p-3 mt-6 bg-green-50 rounded-xl">
-                {driver.profilePictureUrl ? (
-                  <Image
-                    source={{uri: driver.profilePictureUrl}}
-                    style={{
-                      width: 48,
-                      height: 48,
-                      borderRadius: 24,
-                      borderWidth: 2,
-                      borderColor: "white",
-                    }}
-                  />
-                ) : (
-                  <View
-                    style={{
-                      width: 48,
-                      height: 48,
-                      borderRadius: 24,
-                      borderWidth: 2,
-                      borderColor: "white",
-                      alignItems: "center",
-                      justifyContent: "center",
-                      overflow: "hidden",
-                    }}
-                  >
-                    <Ionicons name="person-circle" size={48} color="#F7931E" />
-                  </View>
-                )}
+                <DriverPhotoPair
+                  profilePictureUrl={driver.profilePictureUrl}
+                  plateImage={driver.plateImage}
+                  rating={driver.rating}
+                  onPressPhoto={() => onPressSeeMore()}
+                />
                 <View className="flex-1 ml-3">
                   <Text className="text-base font-semibold text-green-900 capitalize">
                     {driver.name}
                   </Text>
-                  <View className="flex-row items-center mt-1">
-                    <StarDisplay rating={driver.rating} />
-                    <Text className="ml-2 text-xs text-green-700">
-                      {driver.rating.toFixed(1)}
-                    </Text>
-                  </View>
                 </View>
                 <View className="px-2 py-1 bg-green-500 rounded-md">
                   <Text className="text-xs font-medium text-white">
@@ -1111,26 +1084,21 @@ const DriversListModal = ({
                 className="flex-row justify-between items-center p-3 mb-3 bg-gray-50 rounded-xl active:bg-gray-100"
               >
                 <View className="flex-row flex-1 gap-3 items-center">
-                  {driver.profilePicture ? (
-                    <Image
-                      source={{uri: driver.profilePicture}}
-                      style={{width: 50, height: 50, borderRadius: 25}}
-                    />
-                  ) : (
-                    <Ionicons name="person-circle" size={50} color="#F7931E" />
-                  )}
+                  <DriverPhotoPair
+                    profilePictureUrl={driver.profilePicture}
+                    plateImage={driver.plateImage}
+                    rating={driver.rating}
+                    onPressPhoto={() => onSelectDriver(driver)}
+                  />
 
                   <View className="flex-1">
                     <Text className="text-base font-semibold text-gray-900 capitalize">
                       {driver.name}
                     </Text>
-                    <View className="flex-row gap-1 items-center mt-1">
-                      <Ionicons name="star" size={14} color="#FBBF24" />
-                      <Text className="text-sm text-gray-600">
-                        {driver.rating} ({driver.totalBookings} trip
-                        {driver.totalBookings !== 1 ? "s" : ""} completed)
-                      </Text>
-                    </View>
+                    <Text className="mt-1 text-sm text-gray-600">
+                      {driver.totalBookings} trip
+                      {driver.totalBookings !== 1 ? "s" : ""} completed
+                    </Text>
                   </View>
                 </View>
 

@@ -1,7 +1,7 @@
 import { formatDate } from "@/utils/helpers/date";
 import { IoniconName, NOTIFICATION_TYPES } from "@/utils/notification";
 import { Ionicons } from "@expo/vector-icons";
-import { Image } from "expo-image";
+import DriverPhotoPair from "@/components/DriverPhotoPair";
 import React from "react";
 import { Text, View } from "react-native";
 
@@ -145,16 +145,6 @@ export const DeliveryRouteCard = ({
   );
 };
 
-const DriverAvatar = ({ uri, size }: { uri?: string; size: number }) =>
-  uri ? (
-    <Image
-      source={{ uri }}
-      style={{ width: size, height: size, borderRadius: size / 2 }}
-    />
-  ) : (
-    <Ionicons name="person-circle" size={size} color="#F7931E" />
-  );
-
 const DriverRow = ({
   name,
   rating,
@@ -165,19 +155,15 @@ const DriverRow = ({
   photo?: string;
 }) => (
   <View className="flex-row items-center">
-    <DriverAvatar uri={photo} size={52} />
+    <DriverPhotoPair
+      profilePictureUrl={photo}
+      rating={hasRating(rating) ? rating : null}
+      size={52}
+    />
     <View className="flex-1 ml-3">
       <Text className="text-base font-bold text-gray-900 capitalize">
         {name || "Driver"}
       </Text>
-      {hasRating(rating) && (
-        <View className="flex-row items-center mt-1">
-          <Ionicons name="star" size={16} color="#F59E0B" />
-          <Text className="ml-1 text-sm font-semibold text-gray-700">
-            {rating.toFixed(1)}
-          </Text>
-        </View>
-      )}
     </View>
   </View>
 );

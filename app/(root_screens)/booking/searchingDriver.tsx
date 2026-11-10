@@ -1,4 +1,5 @@
 import DriverDetailsModal from "@/components/modals/driverDetailsModal";
+import DriverPhotoPair from "@/components/DriverPhotoPair";
 import ScanDriverQrModal from "@/components/qr/ScanDriverQrModal";
 import DriverWorkloadNotice from "@/components/DriverWorkloadNotice";
 import TipSheet from "@/components/tip/TipSheet";
@@ -1215,15 +1216,13 @@ const DriverRow = memo(
 
             {/* Top row: Driver Info + Distance */}
             <View className="flex-row items-center gap-3">
-              {driver.profilePicture ? (
-                <Image
-                  source={{uri: driver.profilePicture}}
-                  contentFit="cover"
-                  style={{width: 40, height: 40, borderRadius: 999}}
-                />
-              ) : (
-                <Ionicons name="person-circle" size={40} color="#F7931E" />
-              )}
+              <DriverPhotoPair
+                profilePictureUrl={driver.profilePicture}
+                plateImage={driver.plateImage}
+                rating={driver.rating}
+                size={40}
+                onPressPhoto={() => handlePress()}
+              />
 
               <View className="flex-1 min-w-0">
                 <Text
@@ -1233,15 +1232,12 @@ const DriverRow = memo(
                   {driver.name}
                 </Text>
 
-                <View className="mt-0.5 flex-row items-center gap-1">
-                  <Ionicons name="star" size={14} color="#FBBF24" />
-                  <Text
-                    className="flex-shrink text-xs text-gray-500"
-                    numberOfLines={1}
-                  >
-                    {driver.rating} ({driver.totalBookings} bookings)
-                  </Text>
-                </View>
+                <Text
+                  className="mt-0.5 text-xs text-gray-500"
+                  numberOfLines={1}
+                >
+                  {driver.totalBookings} bookings
+                </Text>
               </View>
 
               {typeof driver.distance === "number" && (

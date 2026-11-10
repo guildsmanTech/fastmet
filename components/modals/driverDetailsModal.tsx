@@ -17,7 +17,6 @@ import DriverPhotoPair from "../DriverPhotoPair";
 import DriverWorkloadNotice from "../DriverWorkloadNotice";
 import ImageViewer from "../ImageViewer";
 import PlateNumberText from "../PlateNumberText";
-import StarDisplay from "../StarDisplay";
 
 function DriverDetailsModal({
   isModalOpen,
@@ -111,6 +110,7 @@ function DriverDetailsModal({
                 <DriverPhotoPair
                   profilePictureUrl={driver.profilePicture}
                   plateImage={driver.plateImage}
+                  rating={driver.rating}
                   size={driver.plateImage ? 104 : 120}
                   onPressPhoto={(photo) =>
                     openViewer(
@@ -128,12 +128,6 @@ function DriverDetailsModal({
                     <PlateNumberText plateNumber={driver.plateNumber} size="md" />
                   </View>
                 ) : null}
-                <View className="flex-row items-center gap-2 mt-2">
-                  <StarDisplay rating={driver.rating} />
-                </View>
-                <Text className="text-sm font-semibold text-gray-500">
-                  {driver.rating} stars
-                </Text>
                 <Text className="mt-2 text-lg font-semibold text-gray-700">
                   Total Completed Bookings: {driver.totalBookings}
                 </Text>

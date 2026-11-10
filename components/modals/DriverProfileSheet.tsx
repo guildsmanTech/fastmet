@@ -1,6 +1,5 @@
 import DriverPhotoPair from "@/components/DriverPhotoPair";
 import ImageViewer from "@/components/ImageViewer";
-import StarDisplay from "@/components/StarDisplay";
 import {Driver} from "@/types/book";
 import {Ionicons} from "@expo/vector-icons";
 import {Image} from "expo-image";
@@ -122,6 +121,7 @@ export default function DriverProfileSheet({visible, driver, onClose}: Props) {
                   <DriverPhotoPair
                     profilePictureUrl={profilePictureUrl}
                     plateImage={plateImage}
+                    rating={driver.rating}
                     size={plateImage ? 104 : 112}
                     onPressPhoto={(photo) =>
                       openViewer(
@@ -132,12 +132,6 @@ export default function DriverProfileSheet({visible, driver, onClose}: Props) {
                   <Text className="mt-4 text-2xl font-bold text-gray-900 capitalize">
                     {driver.name}
                   </Text>
-                  <View className="flex-row gap-2 items-center mt-2">
-                    <StarDisplay rating={driver.rating} />
-                    <Text className="text-sm font-semibold text-gray-600">
-                      {Number(driver.rating).toFixed(1)}
-                    </Text>
-                  </View>
                 </View>
 
                 <View className="flex-row gap-3 mb-4">

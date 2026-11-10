@@ -1,7 +1,6 @@
 import DriverPhotoPair from "@/components/DriverPhotoPair";
 import DriverWorkloadNotice from "@/components/DriverWorkloadNotice";
 import LiveTrackingMapScreen from "@/components/maps/LiveTrackingMapScreen";
-import StarDisplay from "@/components/StarDisplay";
 import {describeDriverQueue} from "@/utils/helpers/driverWorkload";
 import {useShareRouteMutation} from "@/mutations/booking";
 import {useBooking} from "@/queries/bookingQueries";
@@ -314,6 +313,7 @@ export default function ViewOnMap() {
                 <DriverPhotoPair
                   profilePictureUrl={booking.driver.profilePictureUrl}
                   plateImage={booking.driver.plateImage}
+                  rating={booking.driver.rating}
                   size={booking.driver.plateImage ? 40 : 44}
                 />
                 <View className="flex-1">
@@ -323,12 +323,6 @@ export default function ViewOnMap() {
                   >
                     {booking.driver.name}
                   </Text>
-                  <View className="flex-row items-center gap-2">
-                    <StarDisplay rating={booking.driver.rating} />
-                    <Text className="text-sm font-semibold text-gray-600">
-                      ({booking.driver.rating})
-                    </Text>
-                  </View>
                 </View>
               </View>
 

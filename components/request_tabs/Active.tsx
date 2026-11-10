@@ -15,7 +15,6 @@ import { formatLocation } from "@/utils/helpers/location";
 import { pushOnce } from "@/utils/helpers/navigation";
 import { openChat as openChatScreen } from "@/utils/helpers/openChat";
 import { Ionicons } from "@expo/vector-icons";
-import { Image } from "expo-image";
 import { useMemo, useState } from "react";
 import {
   ActivityIndicator,
@@ -29,7 +28,7 @@ import {
 } from "react-native";
 import DriverProfileSheet from "../modals/DriverProfileSheet";
 import SeeMoreModalDisplay from "../modals/seeMoreModalDisplay";
-import StarDisplay from "../StarDisplay";
+import DriverPhotoPair from "../DriverPhotoPair";
 
 export default function ActiveRoute() {
   const { modalVisible, setModalVisible, selectedRequest, handleSeeMorePress } =
@@ -309,27 +308,16 @@ const ActiveCard = ({
             </Text>
             <View className="flex-row justify-between items-center">
               <View className="flex-row gap-2 justify-center items-center">
-                {driver.profilePictureUrl ? (
-                  <View className="w-[44px] h-[44px] rounded-full overflow-hidden">
-                    <Image
-                      source={{ uri: driver.profilePictureUrl }}
-                      style={{ width: "100%", height: "100%" }}
-                      contentFit="cover"
-                    />
-                  </View>
-                ) : (
-                  <Ionicons name="person-circle" size={50} color="#F7931E" />
-                )}
+                <DriverPhotoPair
+                  profilePictureUrl={driver.profilePictureUrl}
+                  plateImage={driver.plateImage}
+                  rating={driver.rating}
+                  onPressPhoto={() => onPressSeeMore()}
+                />
                 <View>
                   <Text className="text-lg font-semibold text-gray-800 capitalize">
                     {driver.name}
                   </Text>
-                  <View className="flex-row gap-2 items-center">
-                    <StarDisplay rating={driver.rating} />
-                    <Text className="text-sm font-semibold text-gray-600">
-                      ({driver.rating})
-                    </Text>
-                  </View>
                 </View>
               </View>
 

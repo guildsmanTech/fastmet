@@ -1,4 +1,5 @@
 import {previewDriverQr} from "@/api/book";
+import DriverPhotoPair from "@/components/DriverPhotoPair";
 import {DriverQrPreview, DriverQrPreviewInput} from "@/types/book";
 import {isDriverQr} from "@/utils/helpers/driverQr";
 import {Ionicons} from "@expo/vector-icons";
@@ -8,7 +9,6 @@ import {
   CameraView,
   useCameraPermissions,
 } from "expo-camera";
-import {Image} from "expo-image";
 import React, {useEffect, useRef, useState} from "react";
 import {
   ActivityIndicator,
@@ -283,25 +283,15 @@ export default function ScanDriverQrModal({
               style={{paddingBottom: inset.bottom + 20}}
             >
               <View className="flex-row gap-4 items-center">
-                {driver.profilePictureUrl ? (
-                  <Image
-                    source={{uri: driver.profilePictureUrl}}
-                    style={{width: 64, height: 64, borderRadius: 32}}
-                    contentFit="cover"
-                  />
-                ) : (
-                  <Ionicons name="person-circle" size={64} color="#9CA3AF" />
-                )}
+                <DriverPhotoPair
+                  profilePictureUrl={driver.profilePictureUrl}
+                  rating={driver.rating}
+                  size={64}
+                />
                 <View className="flex-1">
                   <Text className="text-lg font-bold text-neutral-900">
                     {driver.name || "FastMet driver"}
                   </Text>
-                  <View className="flex-row gap-1 items-center mt-0.5">
-                    <Ionicons name="star" size={14} color="#FFA840" />
-                    <Text className="text-sm text-neutral-600">
-                      {driver.rating > 0 ? driver.rating.toFixed(1) : "New"}
-                    </Text>
-                  </View>
                 </View>
               </View>
 
