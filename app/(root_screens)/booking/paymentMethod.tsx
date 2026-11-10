@@ -1,3 +1,4 @@
+import AutoAcceptToggle from "@/components/AutoAcceptToggle";
 import DarkStatusBar from "@/components/DarkStatusBar";
 import ScanDriverQrModal from "@/components/qr/ScanDriverQrModal";
 import VoucherPickerModal from "@/components/voucher/VoucherPickerModal";
@@ -26,7 +27,14 @@ import {InfiniteData} from "@tanstack/react-query";
 import {Image} from "expo-image";
 import {router, useFocusEffect} from "expo-router";
 import React, {useCallback, useEffect, useRef, useState} from "react";
-import {Alert, Platform, Pressable, Text, View} from "react-native";
+import {
+  Alert,
+  Platform,
+  Pressable,
+  ScrollView,
+  Text,
+  View,
+} from "react-native";
 import {SafeAreaView, useSafeAreaInsets} from "react-native-safe-area-context";
 import Toast from "react-native-toast-message";
 import {TOAST_TOP_OFFSET} from "@/config/toastOffset";
@@ -44,6 +52,10 @@ export default function PaymentMethod() {
   const bookingTypes = useAppStore((state) => state.bookingTypes);
   const bookingOptionName = getBookingOptionName(bookingTypes, bookingType);
   const [requireSignature, setRequireSignature] = useState(false);
+  // Off for every new booking; the choice is never remembered.
+  const [autoAccept, setAutoAccept] = useState(false);
+  // The price panel overlays the bottom; the options scroll above it.
+  const [bottomPanelHeight, setBottomPanelHeight] = useState(0);
 
   // Voucher state
   const [showVoucherPicker, setShowVoucherPicker] = useState(false);
@@ -278,6 +290,7 @@ export default function PaymentMethod() {
         note: note.trim(),
         itemType: itemType,
         requireSignature,
+        autoAccept,
         voucherRewardId: selectedVoucher?.reward._id, // Include voucher if selected
         // Scanned QR: the server assigns that driver directly (ASAP only)
         ...(driverQr && bookingType.type === "asap" ? {driverQr} : {}),
@@ -661,7 +674,11 @@ export default function PaymentMethod() {
         </Text>
       </View>
 
-      <View className="gap-4 px-6">
+      <ScrollView
+        contentContainerClassName="gap-4 px-6"
+        contentContainerStyle={{paddingBottom: bottomPanelHeight + 16}}
+        showsVerticalScrollIndicator={false}
+      >
         {/* Voucher Selection */}
         {selectedVoucher ? (
           <Pressable
@@ -800,8 +817,17 @@ export default function PaymentMethod() {
             color={requireSignature ? "#FFA840" : "#9CA3AF"}
           />
         </Pressable>
-      </View>
+
+        {/* The first driver to offer gets the booking. Can also be changed
+            while waiting for a driver. */}
+        <AutoAcceptToggle
+          value={autoAccept}
+          onChange={setAutoAccept}
+          disabled={loading}
+        />
+      </ScrollView>
       <View
+        onLayout={(e) => setBottomPanelHeight(e.nativeEvent.layout.height)}
         className="z-30 gap-2 px-5 py-3 bg-white"
         style={{
           position: "absolute",

@@ -34,6 +34,8 @@ import {
   rescheduleDriverResponse,
   scheduledReminder,
   tipUpdated,
+  autoAcceptUpdated,
+  driverAssignedRefresh,
 } from "../handlers/booking";
 import {forceLogout} from "../handlers/account";
 import {receiveMessage} from "../handlers/chat";
@@ -201,6 +203,8 @@ export default function SocketProvider({
     const cleanupContinuanceCancelled = continuanceCancelledClient(socket);
     const cleanupBookingQueueUpdated = bookingQueueUpdated(socket);
     const cleanupTipUpdated = tipUpdated(socket);
+    const cleanupAutoAcceptUpdated = autoAcceptUpdated(socket);
+    const cleanupDriverAssignedRefresh = driverAssignedRefresh(socket);
 
     return () => {
       disposed = true;
@@ -226,6 +230,8 @@ export default function SocketProvider({
       cleanupContinuanceCancelled();
       cleanupBookingQueueUpdated();
       cleanupTipUpdated();
+      cleanupAutoAcceptUpdated();
+      cleanupDriverAssignedRefresh();
       socket.disconnect();
     };
   }, [socket, token, updateBlocked]);

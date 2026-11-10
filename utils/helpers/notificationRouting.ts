@@ -86,8 +86,9 @@ async function openOfferedBooking(
  * See NOTIFICATION_ROUTING_GUIDE.md in backend for how to add new routes.
  *
  * Current supported targets:
- * - "searchingDriver": Driver offer; opens the search while it's running,
- *   otherwise the booking's live map or the request list
+ * - "searchingDriver": Driver offer (or auto accept took one); opens the
+ *   search while it's running, otherwise the booking's live map or the
+ *   request list
  * - "chat": Navigate to the conversation
  * - "reportDetail": Navigate to a filed or received report
  * - default: Navigate to generic notification viewer
@@ -135,7 +136,9 @@ export function handleNotificationEntry(
       // pooling_released: the pooling driver couldn't take it; still searching.
       void openOfferedBooking(
         bookingId,
-        type === "driver_offer_pooling" || type === "pooling_released"
+        type === "driver_offer_pooling" ||
+          type === "pooling_released" ||
+          type === "driver_auto_accepted_pooling"
           ? "pooling"
           : "asap",
       );

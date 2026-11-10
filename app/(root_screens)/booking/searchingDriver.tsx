@@ -2,9 +2,11 @@ import DriverDetailsModal from "@/components/modals/driverDetailsModal";
 import DriverPhotoPair from "@/components/DriverPhotoPair";
 import ScanDriverQrModal from "@/components/qr/ScanDriverQrModal";
 import DriverWorkloadNotice from "@/components/DriverWorkloadNotice";
+import AutoAcceptToggle from "@/components/AutoAcceptToggle";
 import TipSheet from "@/components/tip/TipSheet";
 import {useBookingSettings} from "@/hooks/useBookingSettings";
 import {useTipUpdate} from "@/hooks/useTipUpdate";
+import {useAutoAccept} from "@/hooks/useAutoAccept";
 import {getBookingById, getBookingOffers} from "@/api/book";
 import {describeOfferWorkload} from "@/utils/helpers/driverWorkload";
 import {ensureSocketConnected} from "@/utils/helpers/socketConnection";
@@ -145,6 +147,16 @@ export default function SearchingDriver() {
     if (!canEditTip) setTipSheetOpen(false);
   }, [canEditTip]);
 
+  // Auto accept: the first driver to offer gets the booking. Can be turned
+  // off anytime before a driver is chosen, but only turned on while no offer
+  // is waiting (the server enforces both).
+  const [autoAccept, setAutoAccept] = useState(false);
+  const {submit: submitAutoAccept, pending: autoAcceptPending} = useAutoAccept(
+    bookingId,
+    setAutoAccept,
+  );
+  const canChangeAutoAccept = !waitingForTripStart && !isExiting;
+
   // Scan the QR of a driver the client is with: assigns them directly (ASAP).
   const canScanQr = !isPooling && !waitingForTripStart && !isExiting;
   const [qrScannerOpen, setQrScannerOpen] = useState(false);
@@ -192,6 +204,7 @@ export default function SearchingDriver() {
       setWaitingForTripStart(isPooling && booking.status === "pending");
 
       setTipAmount(booking.tipAmount ?? 0);
+      setAutoAccept(booking.autoAccept === true);
 
       setDrivers(
         (offersRes.offers ?? []).map((offer) => ({
@@ -333,6 +346,8 @@ export default function SearchingDriver() {
     // ASAP only (client accepts)
     const handleDriverAccepted = ({bookingId}: {bookingId: string}) => {
       if (isPooling) return;
+      // Auto accept can assign another of the customer's searching bookings.
+      if (!isThisBooking(bookingId)) return;
       Toast.show({
         type: "driverAccepted",
         text1: "Driver Found! 🎉",
@@ -778,6 +793,18 @@ export default function SearchingDriver() {
               setSelectedDriver={setSelectedDriver}
               isPooling={isPooling}
             />
+          )}
+
+          {canChangeAutoAccept && (
+            <View className={drivers.length > 0 ? "mt-3" : undefined}>
+              <AutoAcceptToggle
+                variant="dark"
+                value={autoAccept}
+                onChange={submitAutoAccept}
+                hasOffers={drivers.length > 0}
+                pending={autoAcceptPending}
+              />
+            </View>
           )}
 
           {/* Waiting for trip start banner — pooling only */}

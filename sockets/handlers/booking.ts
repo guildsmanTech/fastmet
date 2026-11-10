@@ -2,6 +2,7 @@ import {queryClient} from "@/lib/queryClient";
 import {useAppStore} from "@/store/useAppStore";
 import {useDriverLocationStore} from "@/store/useDriverLocationStore";
 import {
+  AutoAcceptUpdatedPayload,
   Booking,
   BookingQueueUpdatedPayload,
   RequestedDriver,
@@ -618,6 +619,64 @@ export const tipUpdated = (socket: Socket) => {
   };
   socket.on("tipUpdated", handler);
   return () => socket.off("tipUpdated", handler);
+};
+
+/**
+ * Auto accept on one of this customer's bookings changed (from this device or
+ * another): patch it into the detail and pending-list caches.
+ */
+export const autoAcceptUpdated = (socket: Socket) => {
+  const handler = ({bookingId, autoAccept}: AutoAcceptUpdatedPayload) => {
+    if (!bookingId || typeof autoAccept !== "boolean") return;
+    const patch = (booking: Booking) =>
+      booking._id === bookingId ? {...booking, autoAccept} : booking;
+
+    queryClient.setQueryData<Booking>(["userBooking", bookingId], (old) =>
+      old ? patch(old) : old,
+    );
+    queryClient.setQueriesData(
+      {queryKey: ["userBookings", "pending"]},
+      (oldData: any) => {
+        if (!oldData?.pages) return oldData;
+        return {
+          ...oldData,
+          pages: oldData.pages.map((page: any) => ({
+            ...page,
+            bookings: page.bookings.map(patch),
+          })),
+        };
+      },
+    );
+  };
+  socket.on("autoAcceptUpdated", handler);
+  return () => socket.off("autoAcceptUpdated", handler);
+};
+
+/**
+ * A driver got one of this customer's bookings. With auto accept that can
+ * happen while they're anywhere in the app, not only on the screen where they
+ * accept, so the Request tab lists are refreshed here.
+ */
+const DRIVER_ASSIGNED_EVENTS = [
+  "driverAccepted",
+  "poolingOfferResult",
+  "driverAcceptedSchedule",
+] as const;
+
+export const driverAssignedRefresh = (socket: Socket) => {
+  const handler = () => {
+    queryClient.invalidateQueries({queryKey: ["userBookingCounts"]});
+    for (const status of ["pending", "scheduled", "active"]) {
+      queryClient.invalidateQueries({
+        queryKey: ["userBookings", status],
+        exact: false,
+      });
+    }
+  };
+  for (const event of DRIVER_ASSIGNED_EVENTS) socket.on(event, handler);
+  return () => {
+    for (const event of DRIVER_ASSIGNED_EVENTS) socket.off(event, handler);
+  };
 };
 
 export const continuanceCancelledClient = (socket: Socket) => {

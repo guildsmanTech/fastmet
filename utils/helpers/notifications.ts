@@ -77,6 +77,9 @@ const IS_DONE: Record<
   driver_reassigned: isEnded,
   continuance_cancelled: isEnded,
   scheduled_auto_assigned: isEnded,
+  // Auto accept gave an ASAP / pooling booking to a driver.
+  driver_auto_accepted: isEnded,
+  driver_auto_accepted_pooling: isEnded,
   driver_confirmed_reschedule: isEnded,
   driver_declined_reschedule: isEnded,
   driver_started_scheduled_trip: isEnded,

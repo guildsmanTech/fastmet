@@ -42,6 +42,20 @@ export type TipUpdatedPayload = {
   tipUpdatedAt: string | null;
 };
 
+/** `autoAcceptUpdated`: confirmed value, sent to every device of the customer. */
+export type AutoAcceptUpdatedPayload = {
+  bookingId: string;
+  autoAccept: boolean;
+};
+
+/** `autoAcceptUpdateFailed`: refused; `autoAccept` is the current value when known. */
+export type AutoAcceptUpdateFailedPayload = {
+  bookingId?: string;
+  code: "invalid" | "not_found" | "closed" | "has_offers" | "server_error";
+  message: string;
+  autoAccept?: boolean;
+};
+
 /** `tipUpdateFailed`: the change was refused; `tipAmount` is the current tip when known. */
 export type TipUpdateFailedPayload = {
   bookingId?: string;
@@ -114,6 +128,8 @@ export type Booking = {
   /** Tip for the driver (whole pesos), paid on top of the fare. */
   tipAmount?: number;
   tipUpdatedAt?: string | null;
+  /** The first driver to offer gets the booking. */
+  autoAccept?: boolean;
   /** Set on completed/cancelled lists when this client already filed a report. */
   clientReport?: {
     status: "pending" | "resolved" | "dismissed";
@@ -188,6 +204,8 @@ export type RequestBooking = {
   voucherRewardId?: string;
   /** ASAP only: scanned QR of the driver the client is with. Assigns them directly. */
   driverQr?: string;
+  /** The first driver to offer gets the booking. */
+  autoAccept: boolean;
 };
 
 /** The driver behind a scanned QR, and whether they can take the booking. */

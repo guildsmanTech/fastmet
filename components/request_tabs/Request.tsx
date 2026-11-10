@@ -32,6 +32,8 @@ import RescheduleModal from "../modals/rescheduleModal";
 import SeeMoreModalDisplay from "../modals/seeMoreModalDisplay";
 import DriverPhotoPair from "../DriverPhotoPair";
 import TipButton from "../tip/TipButton";
+import AutoAcceptToggle from "../AutoAcceptToggle";
+import {useAutoAccept} from "@/hooks/useAutoAccept";
 import TipSheet from "../tip/TipSheet";
 import {useBookingSettings} from "@/hooks/useBookingSettings";
 import {useTipUpdate} from "@/hooks/useTipUpdate";
@@ -463,8 +465,15 @@ export default function RequestRoute() {
               : item.awaitingTripStart
                 ? ("awaitingTripStart" as const)
                 : undefined;
+          // A scheduled booking still waiting for a driver; ASAP / pooling
+          // change tip and auto accept on the searching screen.
+          const openScheduled =
+            item.status === "pending" &&
+            item.bookingType.type === "schedule" &&
+            !item.driver;
           return (
             <RequestCard
+              bookingId={item._id}
               driver={item.driver}
               maxLoadKg={item.selectedVehicle.maxLoadKg ?? 0}
               status={item.status as "pending" | "scheduled" | "searching"}
@@ -488,13 +497,9 @@ export default function RequestRoute() {
               tipAmount={item.tipAmount ?? 0}
               // Scheduled bookings without a driver yet; ASAP / pooling tips
               // are set on the searching screen.
-              onTip={
-                item.status === "pending" &&
-                item.bookingType.type === "schedule" &&
-                !item.driver
-                  ? () => setTipBookingId(item._id)
-                  : undefined
-              }
+              onTip={openScheduled ? () => setTipBookingId(item._id) : undefined}
+              autoAccept={item.autoAccept === true}
+              showAutoAccept={openScheduled}
               isCash={item.paymentMethod === "cash"}
               awaitingDriverConfirm={awaitingDriverConfirm}
               confirmationExpiresAt={
@@ -665,6 +670,10 @@ type RequestCardProps = {
   tipAmount: number;
   /** Opens the tip sheet; omitted when the tip can't be changed here. */
   onTip?: () => void;
+  bookingId: string;
+  autoAccept: boolean;
+  /** Auto accept can be changed here (scheduled, no driver yet). */
+  showAutoAccept: boolean;
   onCancel: () => void;
   onReschedule: () => void;
   onPressSeeMore: () => void;
@@ -692,6 +701,9 @@ const RequestCard = ({
   amount,
   tipAmount,
   onTip,
+  bookingId,
+  autoAccept,
+  showAutoAccept,
   onCancel,
   onReschedule,
   onPressSeeMore,
@@ -971,6 +983,16 @@ const RequestCard = ({
               </View>
             )}
 
+            {showAutoAccept && (
+              <View className="mt-3">
+                <ScheduledAutoAccept
+                  bookingId={bookingId}
+                  value={autoAccept}
+                  hasOffers={hasOffers}
+                />
+              </View>
+            )}
+
             {/* Buttons */}
             {(status === "pending" ||
               status === "scheduled" ||
@@ -1109,5 +1131,29 @@ const DriversListModal = ({
         </View>
       </View>
     </Modal>
+  );
+};
+
+/**
+ * Auto accept for one scheduled booking. The global `autoAcceptUpdated`
+ * handler patches the list cache, which feeds `value`.
+ */
+const ScheduledAutoAccept = ({
+  bookingId,
+  value,
+  hasOffers,
+}: {
+  bookingId: string;
+  value: boolean;
+  hasOffers: boolean;
+}) => {
+  const {submit, pending} = useAutoAccept(bookingId);
+  return (
+    <AutoAcceptToggle
+      value={value}
+      onChange={submit}
+      hasOffers={hasOffers}
+      pending={pending}
+    />
   );
 };
