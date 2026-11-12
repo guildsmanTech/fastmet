@@ -1,3 +1,4 @@
+import {waitingFeeTotal} from "@/utils/helpers/waitingFee";
 import { useBookingSettings } from "@/hooks/useBookingSettings";
 import useSeeMoreDetails from "@/hooks/useSeeMoreDetails";
 import {
@@ -100,7 +101,11 @@ export default function CompletedRoute({ count }: { count: number }) {
             pickup={item.pickUp}
             dropoff={item.dropOff}
             distance={item.routeData.distance}
-            amount={item.routeData.totalPrice + (item.tipAmount ?? 0)}
+            amount={
+              item.routeData.totalPrice +
+              (item.tipAmount ?? 0) +
+              waitingFeeTotal(item.waitingFee)
+            }
             isCash={item.paymentMethod === "cash"}
             completedTime={item.completedAt}
             reportStatus={item.clientReport?.status ?? null}
@@ -566,6 +571,7 @@ function SeeMoreModal({
             paidBy={data.paidBy}
             voucherApplied={data.voucherApplied}
             tipAmount={data.tipAmount}
+            waitingFee={data.waitingFee}
           />
 
           {/* Delivery Proof Images */}

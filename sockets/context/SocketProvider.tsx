@@ -29,6 +29,8 @@ import {
   continuanceCancelledClient,
   cancelScheduleDriverOffer,
   driverArrivedAtDropoff,
+  bookingPickedUp,
+  waitingFeeUpdated,
   driverArrivedAtPickup,
   driverUnavailable,
   rescheduleDriverResponse,
@@ -196,6 +198,8 @@ export default function SocketProvider({
     const cleanupScheduledReminder = scheduledReminder(socket);
     const cleanupDriverArrivedAtPickup = driverArrivedAtPickup(socket);
     const cleanupDriverArrivedAtDropoff = driverArrivedAtDropoff(socket);
+    const cleanupBookingPickedUp = bookingPickedUp(socket);
+    const cleanupWaitingFeeUpdated = waitingFeeUpdated(socket);
     const cleanupBookingCompleted = bookingCompleted(socket);
     const cleanupBookingCancelled = bookingCancelled(socket);
     const cleanupNeedsContinuance = bookingNeedsContinuance(socket);
@@ -223,6 +227,8 @@ export default function SocketProvider({
       cleanupScheduledReminder();
       cleanupDriverArrivedAtPickup();
       cleanupDriverArrivedAtDropoff();
+      cleanupBookingPickedUp();
+      cleanupWaitingFeeUpdated();
       cleanupBookingCompleted();
       cleanupBookingCancelled();
       cleanupNeedsContinuance();

@@ -10,6 +10,7 @@ import {useAppStore} from "@/store/useAppStore";
 import {versionHeaders} from "@/utils/appVersion";
 import {isTimeoutError, REQUEST_TIMEOUT_MS} from "@/utils/helpers/network";
 import {clearPushRegistrationCache} from "@/utils/helpers/pushRegistration";
+import {noteServerDateHeader} from "@/utils/helpers/serverClock";
 import axios, {InternalAxiosRequestConfig, isAxiosError} from "axios";
 import {Href, router} from "expo-router";
 import Toast from "react-native-toast-message";
@@ -306,5 +307,12 @@ api.interceptors.response.use(
     return Promise.reject(error);
   },
 );
+
+// Server clock offset for live countdowns (waiting fee). Successful responses
+// only; errors pass through untouched.
+api.interceptors.response.use((response) => {
+  noteServerDateHeader(response.headers?.date);
+  return response;
+});
 
 export default api;

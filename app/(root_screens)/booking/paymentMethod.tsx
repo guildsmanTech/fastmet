@@ -2,6 +2,7 @@ import AutoAcceptToggle from "@/components/AutoAcceptToggle";
 import DarkStatusBar from "@/components/DarkStatusBar";
 import ScanDriverQrModal from "@/components/qr/ScanDriverQrModal";
 import VoucherPickerModal from "@/components/voucher/VoucherPickerModal";
+import WaitingFeeNotice from "@/components/WaitingFeeNotice";
 import {useAuth} from "@/hooks/useAuth";
 import {clearCachedQuotes, requestFreshQuote} from "@/hooks/useBookingQuote";
 import {queryClient} from "@/lib/queryClient";
@@ -22,6 +23,7 @@ import {
   waitForSocketConnection,
 } from "@/utils/helpers/socketConnection";
 import {formatCurrency} from "@/utils/helpers/voucher";
+import {sameWaitingFeeTerms} from "@/utils/helpers/waitingFee";
 import {Ionicons} from "@expo/vector-icons";
 import {InfiniteData} from "@tanstack/react-query";
 import {Image} from "expo-image";
@@ -48,6 +50,8 @@ export default function PaymentMethod() {
   const loading = useAppStore((state) => state.isLoading);
   const setLoading = useAppStore((state) => state.setLoading);
   const routeData = useAppStore((state) => state.routeData);
+  const waitingFeeTerms = useAppStore((state) => state.waitingFeeTerms);
+  const paidBy = useAppStore((state) => state.paidBy);
   const {bookingType, setPaymentMethod} = useAppStore.getState();
   const bookingTypes = useAppStore((state) => state.bookingTypes);
   const bookingOptionName = getBookingOptionName(bookingTypes, bookingType);
@@ -226,6 +230,7 @@ export default function PaymentMethod() {
       // stop here so the user sees the new total before confirming.
       if (!isQuoteRedeemable(useAppStore.getState())) {
         const previousTotal = useAppStore.getState().routeData.totalPrice;
+        const previousWaitingFee = useAppStore.getState().waitingFeeTerms;
         const fresh = await withNetworkRetry(requestFreshQuote);
         const newTotal = fresh.routeData.totalPrice;
 
@@ -236,6 +241,18 @@ export default function PaymentMethod() {
           Alert.alert(
             "Price updated",
             `Your total is now Php ${newTotal.toFixed(2)}.${selectedVoucher ? " Please re-apply your voucher." : ""} ${driverQr ? "Scan the driver's QR again to confirm." : "Tap Book Now to confirm."}`,
+          );
+          return;
+        }
+
+        // The booking carries the waiting fee of the quote it redeems: never
+        // book on terms the client hasn't seen.
+        if (!sameWaitingFeeTerms(previousWaitingFee, fresh.waitingFeeTerms)) {
+          setLoading(false);
+          isSubmittingRef.current = false;
+          Alert.alert(
+            "Waiting fee updated",
+            `Please review the waiting fee note before booking. ${driverQr ? "Scan the driver's QR again to confirm." : "Tap Book Now to confirm."}`,
           );
           return;
         }
@@ -392,6 +409,7 @@ export default function PaymentMethod() {
             freeServices: state.selectedVehicle?.freeServices ?? [],
           },
           routeData: state.routeData,
+          waitingFeeTerms: state.waitingFeeTerms,
           paymentMethod: state.paymentMethod,
           paidBy: state.paidBy,
           addedServices: state.addedServices,
@@ -859,6 +877,8 @@ export default function PaymentMethod() {
             </Text>
           </View>
         )}
+
+        <WaitingFeeNotice terms={waitingFeeTerms} paidBy={paidBy} />
 
         {/* Fare Breakdown */}
         {routeData.basePrice > 0 && (

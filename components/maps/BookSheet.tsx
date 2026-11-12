@@ -2,6 +2,7 @@ import TollWebViewModal from "@/components/modals/tollWebViewModal";
 import { useAppStore } from "@/store/useAppStore";
 import { ILoadVariant, IVehicleType } from "@/types/vehicle";
 import { formatDate } from "@/utils/helpers/date";
+import { withoutRetiredServices } from "@/utils/helpers/waitingFee";
 import { Ionicons } from "@expo/vector-icons";
 import BottomSheet, { BottomSheetScrollView } from "@gorhom/bottom-sheet";
 import { Image } from "expo-image";
@@ -135,9 +136,9 @@ const BookSheet = ({
       refCode: vehicle.refCode,
       name: vehicle.name,
       imageUrl: vehicle.imageUrl,
-      freeServices: vehicle.freeServices,
+      freeServices: withoutRetiredServices(vehicle.freeServices),
       searchConfig: vehicle.searchConfig,
-      paidServices: vehicle.paidServices,
+      paidServices: withoutRetiredServices(vehicle.paidServices),
       variant: vehicle.variants[0],
     });
 

@@ -4,10 +4,19 @@ import {useDriverLocationStore} from "@/store/useDriverLocationStore";
 import {
   AutoAcceptUpdatedPayload,
   Booking,
+  BookingPickedUpPayload,
   BookingQueueUpdatedPayload,
+  DriverArrivedPayload,
   RequestedDriver,
   TipUpdatedPayload,
+  WaitingFeeState,
+  WaitingFeeUpdatedPayload,
 } from "@/types/book";
+import {noteServerNow} from "@/utils/helpers/serverClock";
+import {
+  isValidWaitingFeeTerms,
+  maxChargePerStop,
+} from "@/utils/helpers/waitingFee";
 import {Notification} from "@/types/notification";
 import {updateNotificationHelper} from "@/utils/helpers/query";
 import {NOTIFICATION_TYPES} from "@/utils/notification";
@@ -340,13 +349,80 @@ export const scheduledReminder = (socket: Socket) => {
   };
 };
 
+/** Patch one booking in the detail cache and the active list. */
+const patchActiveBooking = (
+  bookingId: string,
+  patch: (booking: Booking) => Booking,
+) => {
+  queryClient.setQueryData<Booking>(["userBooking", bookingId], (old) =>
+    old ? patch(old) : old,
+  );
+  queryClient.setQueriesData(
+    {queryKey: ["userBookings", "active"]},
+    (oldData: any) => {
+      if (!oldData?.pages) return oldData;
+      return {
+        ...oldData,
+        pages: oldData.pages.map((page: any) => ({
+          ...page,
+          bookings: page.bookings.map((booking: Booking) =>
+            booking._id === bookingId ? patch(booking) : booking,
+          ),
+        })),
+      };
+    },
+  );
+};
+
+const isWaitingFeeState = (value: unknown): value is WaitingFeeState =>
+  !!value && typeof value === "object" && "pickupAmount" in value;
+
+/** Toast line about the waiting fee that just started at this stop, or "". */
+const waitingFeeToastLine = (
+  payload: DriverArrivedPayload,
+  stage: "pickup" | "dropoff",
+) => {
+  const terms = payload.waitingFeeTerms;
+  const startedAt =
+    stage === "pickup"
+      ? payload.waitingFee?.pickupStartedAt
+      : payload.waitingFee?.dropoffStartedAt;
+  if (!startedAt || !isValidWaitingFeeTerms(terms)) return "";
+  const free =
+    terms.graceMinutes > 0 ? ` Free waiting: ${terms.graceMinutes} min.` : "";
+  return `${free} Then ₱${terms.amount} every ${terms.intervalMinutes} min (max ₱${maxChargePerStop(terms)}).`;
+};
+
+/** Store the arrival (and the waiting fee clock) the server just recorded. */
+const applyArrival = (
+  payload: DriverArrivedPayload,
+  stage: "pickup" | "dropoff",
+) => {
+  if (!payload?.bookingId) return;
+  noteServerNow(payload.serverNow);
+  patchActiveBooking(payload.bookingId, (booking) => ({
+    ...booking,
+    ...(payload.arrivedAt
+      ? stage === "pickup"
+        ? {arrivedAtPickUp: booking.arrivedAtPickUp ?? payload.arrivedAt}
+        : {arrivedAtDropOff: booking.arrivedAtDropOff ?? payload.arrivedAt}
+      : {}),
+    ...(isWaitingFeeState(payload.waitingFee)
+      ? {waitingFee: payload.waitingFee}
+      : {}),
+    ...(payload.waitingFeeTerms !== undefined
+      ? {waitingFeeTerms: payload.waitingFeeTerms}
+      : {}),
+  }));
+};
+
 export const driverArrivedAtPickup = (socket: Socket) => {
-  const handleArrivedAtPickup = () => {
+  const handleArrivedAtPickup = (payload: DriverArrivedPayload) => {
+    applyArrival(payload, "pickup");
     Toast.show({
       type: "success",
       text1: "Driver Arrived at Pickup",
-      text2:
-        "The driver has arrived at the pickup location. Please assist them with the delivery.",
+      text2: `The driver has arrived at the pickup location. Please assist them with the delivery.${payload ? waitingFeeToastLine(payload, "pickup") : ""}`,
       position: "top",
       visibilityTime: 5000,
     });
@@ -359,11 +435,12 @@ export const driverArrivedAtPickup = (socket: Socket) => {
 };
 
 export const driverArrivedAtDropoff = (socket: Socket) => {
-  const handleArrivedAtDropoff = () => {
+  const handleArrivedAtDropoff = (payload: DriverArrivedPayload) => {
+    applyArrival(payload, "dropoff");
     Toast.show({
       type: "success",
       text1: "Driver Arrived at Drop-off",
-      text2: "The driver has arrived at the drop-off location.",
+      text2: `The driver has arrived at the drop-off location.${payload ? waitingFeeToastLine(payload, "dropoff") : ""}`,
       position: "top",
       visibilityTime: 5000,
     });
@@ -375,8 +452,82 @@ export const driverArrivedAtDropoff = (socket: Socket) => {
   };
 };
 
+const WAITING_FEE_UPDATE_TOAST: Record<
+  WaitingFeeUpdatedPayload["action"],
+  {title: string; text: (place: string) => string}
+> = {
+  pause: {
+    title: "Waiting fee paused",
+    text: (place) => `Your driver paused the waiting fee at the ${place}.`,
+  },
+  resume: {
+    title: "Waiting fee resumed",
+    text: (place) => `The waiting fee at the ${place} is counting again.`,
+  },
+  waive: {
+    title: "Waiting fee waived",
+    text: (place) => `Your driver waived the waiting fee at the ${place}.`,
+  },
+};
+
+/**
+ * The driver paused, resumed or waived the waiting fee at a stop. Patched
+ * live so the counter freezes, restarts or clears without a refetch.
+ */
+export const waitingFeeUpdated = (socket: Socket) => {
+  const handler = (payload: WaitingFeeUpdatedPayload) => {
+    if (!payload?.bookingId || !isWaitingFeeState(payload.waitingFee)) return;
+    noteServerNow(payload.serverNow);
+    patchActiveBooking(payload.bookingId, (booking) => ({
+      ...booking,
+      waitingFee: payload.waitingFee,
+    }));
+    const toast = WAITING_FEE_UPDATE_TOAST[payload.action];
+    if (!toast) return;
+    Toast.show({
+      type: "info",
+      text1: toast.title,
+      text2: toast.text(payload.stage === "pickup" ? "pickup" : "drop-off"),
+      position: "top",
+      visibilityTime: 4000,
+    });
+  };
+  socket.on("waitingFeeUpdated", handler);
+  return () => socket.off("waitingFeeUpdated", handler);
+};
+
+/**
+ * The driver finished the pickup photos: the trip is on its way to the
+ * drop-off and the pickup waiting fee is final. Patched live so the map and
+ * the waiting counter update without a refetch.
+ */
+export const bookingPickedUp = (socket: Socket) => {
+  const handler = (payload: BookingPickedUpPayload) => {
+    if (!payload?.bookingId) return;
+    noteServerNow(payload.serverNow);
+    patchActiveBooking(payload.bookingId, (booking) => ({
+      ...booking,
+      // Never move a finished booking back.
+      ...(booking.status === "active"
+        ? {status: "picked_up", pickedUpAt: payload.pickedUpAt}
+        : {}),
+      ...(isWaitingFeeState(payload.waitingFee)
+        ? {waitingFee: payload.waitingFee}
+        : {}),
+    }));
+  };
+  socket.on("bookingPickedUp", handler);
+  return () => socket.off("bookingPickedUp", handler);
+};
+
 export const bookingCompleted = (socket: Socket) => {
-  const handleBookingCompleted = ({bookingId}: {bookingId: string}) => {
+  const handleBookingCompleted = ({
+    bookingId,
+    waitingFee,
+  }: {
+    bookingId: string;
+    waitingFee?: WaitingFeeState;
+  }) => {
     if (!bookingId) return;
 
     let completedBooking: Booking | null = null;
@@ -409,6 +560,7 @@ export const bookingCompleted = (socket: Socket) => {
         ...source,
         status: "completed",
         completedAt: new Date().toISOString(),
+        ...(isWaitingFeeState(waitingFee) ? {waitingFee} : {}),
       };
 
       queryClient.setQueriesData(

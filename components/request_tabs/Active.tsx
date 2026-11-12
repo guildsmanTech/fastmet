@@ -1,3 +1,5 @@
+import WaitingFeeBanner from "@/components/WaitingFeeBanner";
+import {waitingFeeTotal} from "@/utils/helpers/waitingFee";
 import CancelBookingButton from "@/components/CancelBookingButton";
 import DriverWorkloadNotice from "@/components/DriverWorkloadNotice";
 import { useBookingSettings } from "@/hooks/useBookingSettings";
@@ -180,8 +182,9 @@ const ActiveCard = ({
     bookingType,
     activeAt,
   } = booking;
-  // Fare + tip: what the customer pays the driver.
-  const amount = totalPrice + (booking.tipAmount ?? 0);
+  // Fare + tip + waiting fee so far: what the customer pays the driver.
+  const amount =
+    totalPrice + (booking.tipAmount ?? 0) + waitingFeeTotal(booking.waitingFee);
 
   const isCash = paymentMethod === "cash";
 
@@ -404,6 +407,8 @@ const ActiveCard = ({
                 })}
               </Text>
             </View>
+
+            <WaitingFeeBanner booking={booking} compact />
 
             <Pressable
               className="justify-center items-center mt-6 active:scale-105"

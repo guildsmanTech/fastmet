@@ -46,8 +46,8 @@ export interface SelectedVehicle {
 }
 
 export interface Service {
-  key: string; // extra_helper, extra_waiting_time, special_help, etc.
-  name: string; // Display name: "Extra Helper", "Extra Waiting Time"
+  key: string; // extra_helper, special_help, etc. (waiting is an automatic fee now)
+  name: string; // Display name: "Extra Helper"
   desc: string; // Description of what this service includes
   price: number; // Price in PHP (0 for free services)
   unit: string; // "per person", "per 15 minutes", "per service", etc.

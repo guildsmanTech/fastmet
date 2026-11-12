@@ -27,6 +27,66 @@ export type RouteData = {
   gasAdjFactor?: number;
 };
 
+/**
+ * Waiting fee terms frozen on a booking from the quote the client confirmed.
+ * After the driver arrives at a charged stop, the first `graceMinutes` are
+ * free; then `amount` pesos are added each time `intervalMinutes` pass, up to
+ * `maxCharges` per stop. Null when the booking has no waiting fee.
+ */
+export type WaitingFeeTerms = {
+  graceMinutes: number;
+  intervalMinutes: number;
+  amount: number;
+  maxCharges: number;
+  atPickup: boolean;
+  atDropoff: boolean;
+};
+
+/** Waiting fee clocks (server times) and final amounts (whole pesos). */
+export type WaitingFeeState = {
+  pickupStartedAt: string | null;
+  /** Set while the driver has the pickup clock paused. */
+  pickupPausedAt: string | null;
+  /** Total of the pickup clock's finished pauses. */
+  pickupPausedMs: number;
+  /** The driver waived the pickup waiting fee (it costs 0). */
+  pickupWaivedAt: string | null;
+  pickupAmount: number;
+  dropoffStartedAt: string | null;
+  dropoffPausedAt: string | null;
+  dropoffPausedMs: number;
+  dropoffWaivedAt: string | null;
+  dropoffAmount: number;
+};
+
+/** `waitingFeeUpdated`: the driver paused, resumed or waived a stop's clock. */
+export type WaitingFeeUpdatedPayload = {
+  bookingId: string;
+  stage: "pickup" | "dropoff";
+  action: "pause" | "resume" | "waive";
+  waitingFee: WaitingFeeState;
+  /** Server time (ms epoch) when sent. */
+  serverNow: number;
+};
+
+/** `driverArrivedAtPickup` / `driverArrivedAtDropoff`. */
+export type DriverArrivedPayload = {
+  bookingId: string;
+  arrivedAt?: string | null;
+  waitingFee?: WaitingFeeState;
+  waitingFeeTerms?: WaitingFeeTerms | null;
+  /** Server time (ms epoch) when sent. */
+  serverNow?: number;
+};
+
+/** `bookingPickedUp`: the driver finished the pickup photos. */
+export type BookingPickedUpPayload = {
+  bookingId: string;
+  pickedUpAt: string;
+  waitingFee?: WaitingFeeState;
+  serverNow?: number;
+};
+
 /** `bookingId` and `ts` are absent from older backends. */
 export type DriverLocationResponsePayload = {
   bookingId?: string;
@@ -114,6 +174,13 @@ export type Booking = {
   acceptedAt?: string | null;
   activeAt?: string | null;
   pickedUpAt?: string | null;
+  /** Driver's first "arrived at pickup" (server time). */
+  arrivedAtPickUp?: string | null;
+  /** Driver's first "arrived at drop-off" (server time). */
+  arrivedAtDropOff?: string | null;
+  /** Waiting fee rules for this booking; null/absent = no waiting fee. */
+  waitingFeeTerms?: WaitingFeeTerms | null;
+  waitingFee?: WaitingFeeState | null;
   completedAt?: string | null;
   cancelledAt: string | null;
   cancelledBy?: "client" | "driver" | "system" | null;

@@ -1,3 +1,4 @@
+import WaitingFeeBanner from "@/components/WaitingFeeBanner";
 import DriverPhotoPair from "@/components/DriverPhotoPair";
 import DriverWorkloadNotice from "@/components/DriverWorkloadNotice";
 import LiveTrackingMapScreen from "@/components/maps/LiveTrackingMapScreen";
@@ -303,6 +304,8 @@ export default function ViewOnMap() {
           {booking.status !== "need_continuance" && driverQueueLabel && (
             <DriverWorkloadNotice label={driverQueueLabel} />
           )}
+
+          <WaitingFeeBanner booking={booking} />
 
           <View>
             <Text className="mb-1 text-sm font-semibold text-gray-500">

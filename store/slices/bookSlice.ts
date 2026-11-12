@@ -1,4 +1,4 @@
-import type {LocationDetails, RouteData} from "@/types/book";
+import type {LocationDetails, RouteData, WaitingFeeTerms} from "@/types/book";
 import {SelectedVehicle, Service} from "@/types/vehicle";
 import {
   addressMentionsAllowedPickupCity,
@@ -24,6 +24,8 @@ export interface BookSlice {
   selectedVehicle: SelectedVehicle | null;
   /** Server-computed price breakdown (from the latest quote/estimate). */
   routeData: RouteData;
+  /** Waiting fee terms from the same quote (null = no waiting fee). */
+  waitingFeeTerms: WaitingFeeTerms | null;
   /** Price lock for the current inputs. Null for guests and while re-quoting. */
   quoteId: string | null;
   quoteExpiresAt: number | null;
@@ -64,6 +66,7 @@ export interface BookSlice {
     quoteId?: string;
     expiresAt?: number;
     routeData: RouteData;
+    waitingFeeTerms?: WaitingFeeTerms | null;
   }) => void;
   setQuoteError: (message: string) => void;
   /** Inputs incomplete: drop the price entirely. */
@@ -93,6 +96,7 @@ const EMPTY_ROUTE_DATA: RouteData = {
 };
 
 const EMPTY_QUOTE = {
+  waitingFeeTerms: null,
   quoteId: null,
   quoteExpiresAt: null,
   quoteKey: null,
@@ -217,9 +221,10 @@ export const createBookSlice: StateCreator<
       quoteId: null,
       quoteExpiresAt: null,
     }),
-  setQuoteReady: ({key, quoteId, expiresAt, routeData}) =>
+  setQuoteReady: ({key, quoteId, expiresAt, routeData, waitingFeeTerms}) =>
     set({
       routeData,
+      waitingFeeTerms: waitingFeeTerms ?? null,
       quoteKey: key,
       quoteId: quoteId ?? null,
       quoteExpiresAt: expiresAt ?? null,

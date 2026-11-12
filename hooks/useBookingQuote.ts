@@ -145,6 +145,7 @@ export function useBookingQuote() {
         quoteId: cached.quoteId,
         expiresAt: cached.expiresAt,
         routeData: cached.routeData,
+        waitingFeeTerms: cached.waitingFeeTerms,
       });
       return;
     }
@@ -158,6 +159,7 @@ export function useBookingQuote() {
         quoteId: data.quoteId,
         expiresAt: data.expiresAt,
         routeData: data.routeData,
+        waitingFeeTerms: data.waitingFeeTerms,
       });
     } else if (settled && isError) {
       setQuoteError(getPricingErrorMessage(error));
@@ -205,6 +207,7 @@ export async function requestFreshQuote(): Promise<
     quoteId: quote.quoteId,
     expiresAt: quote.expiresAt,
     routeData: quote.routeData,
+    waitingFeeTerms: quote.waitingFeeTerms,
   });
 
   return quote as QuoteResponse & {quoteId: string; expiresAt: number};

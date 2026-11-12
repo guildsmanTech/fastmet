@@ -1,5 +1,5 @@
 import api from "@/lib/axios";
-import type {RouteData} from "@/types/book";
+import type {RouteData, WaitingFeeTerms} from "@/types/book";
 import {REQUEST_TIMEOUT_MS} from "@/utils/helpers/network";
 import axios from "axios";
 
@@ -19,6 +19,8 @@ export type QuoteResponse = {
   quoteId?: string;
   expiresAt?: number;
   routeData: RouteData;
+  /** Waiting fee that applies if the driver waits; null = none. */
+  waitingFeeTerms?: WaitingFeeTerms | null;
 };
 
 export type RoutePreviewResponse = {

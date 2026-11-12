@@ -74,6 +74,10 @@ const IS_DONE: Record<
   booking_needs_continuance: (booking) =>
     booking?.status !== "need_continuance",
   driver_arrived_at_dropoff: isEnded,
+  // Free waiting time over: done once that stop is (pickup photos / delivery).
+  waiting_fee_started: (booking, data) =>
+    data.stage === "dropoff" ? isEnded(booking) : booking?.status !== "active",
+  waiting_fee_waived: isEnded,
   driver_reassigned: isEnded,
   continuance_cancelled: isEnded,
   scheduled_auto_assigned: isEnded,

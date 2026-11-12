@@ -1,8 +1,9 @@
-import { LocationDetails, RouteData } from "@/types/book";
+import { LocationDetails, RouteData, WaitingFeeState } from "@/types/book";
 import { Service } from "@/types/vehicle";
 import { BookingTimelineItem } from "@/utils/helpers/booking";
 import { formatDate } from "@/utils/helpers/date";
 import { formatLocation } from "@/utils/helpers/location";
+import { waitingFeeParts, waivedStops } from "@/utils/helpers/waitingFee";
 import { Ionicons } from "@expo/vector-icons";
 import { Image } from "expo-image";
 import { Platform, Pressable, Text, View } from "react-native";
@@ -124,6 +125,7 @@ export const PaymentInfo = ({
   paidBy,
   voucherApplied,
   tipAmount = 0,
+  waitingFee,
 }: {
   paymentMethod: string;
   routeData: RouteData;
@@ -135,11 +137,18 @@ export const PaymentInfo = ({
   } | null;
   /** Tip for the driver, paid on top of the fare. */
   tipAmount?: number;
+  /** Waiting fee added so far (final once each stop is done). */
+  waitingFee?: WaitingFeeState | null;
 }) => {
+  const waiting = waitingFeeParts(waitingFee);
+  const waitingTotal = waiting.pickup + waiting.dropoff;
+  const waived = waivedStops(waitingFee);
   const netAmount =
     (voucherApplied
       ? Math.max(0, routeData.totalPrice - voucherApplied.discountAmount)
-      : routeData.totalPrice) + tipAmount;
+      : routeData.totalPrice) +
+    tipAmount +
+    waitingTotal;
 
   return (
     <View className="p-5 bg-gray-50 rounded-2xl">
@@ -254,6 +263,50 @@ export const PaymentInfo = ({
           </>
         )}
 
+        {waiting.pickup > 0 && (
+          <View className="flex-row justify-between">
+            <Text className="text-xs text-gray-500">Waiting Fee (pickup)</Text>
+            <Text className="text-xs font-semibold text-gray-700">
+              + Php{" "}
+              {waiting.pickup.toLocaleString("en-US", {
+                minimumFractionDigits: 2,
+                maximumFractionDigits: 2,
+              })}
+            </Text>
+          </View>
+        )}
+
+        {waiting.dropoff > 0 && (
+          <View className="flex-row justify-between">
+            <Text className="text-xs text-gray-500">Waiting Fee (drop-off)</Text>
+            <Text className="text-xs font-semibold text-gray-700">
+              + Php{" "}
+              {waiting.dropoff.toLocaleString("en-US", {
+                minimumFractionDigits: 2,
+                maximumFractionDigits: 2,
+              })}
+            </Text>
+          </View>
+        )}
+
+        {waived.pickup && (
+          <View className="flex-row justify-between">
+            <Text className="text-xs text-gray-500">Waiting Fee (pickup)</Text>
+            <Text className="text-xs font-semibold text-green-700">
+              Waived by driver
+            </Text>
+          </View>
+        )}
+
+        {waived.dropoff && (
+          <View className="flex-row justify-between">
+            <Text className="text-xs text-gray-500">Waiting Fee (drop-off)</Text>
+            <Text className="text-xs font-semibold text-green-700">
+              Waived by driver
+            </Text>
+          </View>
+        )}
+
         {tipAmount > 0 && (
           <View className="flex-row justify-between">
             <Text className="text-xs font-medium text-green-700">
@@ -275,7 +328,9 @@ export const PaymentInfo = ({
         {/* Total */}
         <View className="flex-row justify-between">
           <Text className="text-base font-semibold text-gray-800">
-            {voucherApplied || tipAmount > 0 ? "Amount to Pay" : "Total Amount"}
+            {voucherApplied || tipAmount > 0 || waitingTotal > 0
+              ? "Amount to Pay"
+              : "Total Amount"}
           </Text>
           <Text className="text-xl font-bold text-darkPrimary">
             Php{" "}
