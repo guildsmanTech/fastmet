@@ -97,6 +97,7 @@ export default function CancelledRoute({ count }: { count: number }) {
               isWithinReportWindow(item.cancelledAt, reportWindowDays)
             }
             cancelledAt={item.cancelledAt!}
+            cargoMismatch={item.cancellationReason === "cargo_mismatch"}
           />
         )}
         keyExtractor={(item) => item._id}
@@ -178,6 +179,8 @@ type CancelledCardProps = {
   driver?: Driver;
   canReport: boolean;
   reportStatus?: "pending" | "resolved" | "dismissed" | null;
+  /** The driver cancelled at pickup: the item didn't match the booking. */
+  cargoMismatch?: boolean;
   onPressSeeMore: () => void;
   onPressReport: () => void;
 };
@@ -195,6 +198,7 @@ const CancelledCard = ({
   driver,
   canReport,
   reportStatus,
+  cargoMismatch,
   onPressSeeMore,
   onPressReport,
 }: CancelledCardProps) => {
@@ -301,6 +305,16 @@ const CancelledCard = ({
               {formatDate(cancelledAt)}
             </Text>
           </View>
+          {cargoMismatch && (
+            <View className="flex-row gap-2 p-3 mx-2 mt-3 bg-amber-50 rounded-lg border border-amber-200">
+              <Ionicons name="cube-outline" size={18} color="#B45309" />
+              <Text className="flex-1 text-xs leading-5 text-amber-900">
+                The driver cancelled because the item didn&apos;t match the
+                booking details. See their report in Customer Support, My
+                Reports.
+              </Text>
+            </View>
+          )}
 
           <Pressable
             className="justify-center items-center mt-6 active:scale-105"

@@ -14,6 +14,8 @@ export default function AutoAcceptToggle({
   pending = false,
   disabled = false,
   variant = "light",
+  compact = false,
+  bare = false,
 }: {
   value: boolean;
   onChange: (next: boolean) => void;
@@ -21,6 +23,10 @@ export default function AutoAcceptToggle({
   pending?: boolean;
   disabled?: boolean;
   variant?: "light" | "dark";
+  /** One-line subtitle and a smaller icon, for tight screens. */
+  compact?: boolean;
+  /** No border or rounding, for a row inside a grouped card (light only). */
+  bare?: boolean;
 }) {
   const dark = variant === "dark";
   const lockedOff = !value && hasOffers;
@@ -31,6 +37,15 @@ export default function AutoAcceptToggle({
     : value
       ? "The first driver to offer gets your booking."
       : "Give your booking to the first driver who offers.";
+  // The full text stays in accessibilityHint.
+  const shownSubtitle = !compact
+    ? subtitle
+    : lockedOff
+      ? "Choose or reject offers first"
+      : "First driver to offer gets it";
+  const iconBox = compact ? "size-7" : dark ? "size-8" : "w-10 h-10";
+  const iconSize = compact ? 14 : dark ? 16 : 22;
+  const padding = compact ? "px-3 py-1.5" : dark ? "px-3 py-2" : "px-4 py-3";
 
   return (
     <Pressable
@@ -41,20 +56,32 @@ export default function AutoAcceptToggle({
       accessibilityLabel="Auto accept"
       accessibilityHint={subtitle}
       accessibilityState={{checked: value, disabled: blocked}}
-      className={`flex-row gap-3 items-center rounded-xl border ${
+      className={`flex-row items-center ${bare ? "" : "rounded-xl border"} ${
+        compact ? "gap-2.5" : "gap-3"
+      } ${padding} ${
         dark
-          ? `px-3 py-2 ${value ? "bg-orange-500/20 border-lightPrimary/60" : "bg-white/10 border-white/25"}`
-          : `px-4 py-3 bg-white ${value ? "border-lightPrimary" : "border-gray-200"} active:bg-gray-50`
+          ? value
+            ? "bg-orange-500/20 border-lightPrimary/60"
+            : "bg-white/10 border-white/25"
+          : bare
+            ? "bg-white active:bg-gray-50"
+            : `bg-white ${value ? "border-lightPrimary" : "border-gray-200"} active:bg-gray-50`
       }`}
     >
       <View
-        className={`justify-center items-center rounded-full ${
-          dark ? "size-8" : "w-10 h-10"
-        } ${value ? (dark ? "bg-orange-500" : "bg-orange-100") : dark ? "bg-white/15" : "bg-orange-50"}`}
+        className={`justify-center items-center rounded-full ${iconBox} ${
+          value
+            ? dark
+              ? "bg-orange-500"
+              : "bg-orange-100"
+            : dark
+              ? "bg-white/15"
+              : "bg-orange-50"
+        }`}
       >
         <Ionicons
           name={value ? "flash" : "flash-outline"}
-          size={dark ? 16 : 22}
+          size={iconSize}
           color={dark ? "#FFFFFF" : value ? "#ED8718" : "#FFA840"}
         />
       </View>
@@ -74,8 +101,9 @@ export default function AutoAcceptToggle({
                 ? "text-gray-300"
                 : "text-gray-500"
           }`}
+          numberOfLines={compact ? 1 : undefined}
         >
-          {subtitle}
+          {shownSubtitle}
         </Text>
       </View>
       {pending ? (

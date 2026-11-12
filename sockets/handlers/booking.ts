@@ -499,9 +499,11 @@ export const bookingCancelled = (socket: Socket) => {
       text2:
         payload?.reason === "no_show_client"
           ? "Driver reported you as no-show"
-          : payload?.reason === "driver_unavailable"
-            ? "Your driver is no longer available. Please book again."
-            : payload?.message || "Driver cancelled the booking",
+          : payload?.reason === "cargo_mismatch"
+            ? "The driver reported that the item doesn't match the booking. Support will review it."
+            : payload?.reason === "driver_unavailable"
+              ? "Your driver is no longer available. Please book again."
+              : payload?.message || "Driver cancelled the booking",
       position: "top",
       topOffset: TOAST_TOP_OFFSET,
       visibilityTime: 5000,

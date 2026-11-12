@@ -45,6 +45,7 @@ const ITEM_OPTIONS = [
 export default function AdditionalInfo() {
   const insets = useSafeAreaInsets();
   const [photoError, setPhotoError] = useState(false);
+  const [itemError, setItemError] = useState(false);
 
   const note = useAppStore((s) => s.note);
   const setNote = useAppStore((s) => s.setNote);
@@ -56,6 +57,7 @@ export default function AdditionalInfo() {
   const vehicles = useAppStore((s) => s.vehicles);
   const paidBy = useAppStore((s) => s.paidBy);
   const setPaidBy = useAppStore((s) => s.setPaidBy);
+  const selectedVehicleKey = useAppStore((s) => s.selectedVehicle?.key);
 
   const vehicleKeys = vehicles.map((v) => v.key);
 
@@ -73,10 +75,15 @@ export default function AdditionalInfo() {
 
   const isItemCompatible = (item: string | null) => {
     if (!item) return true;
-    const selectedVehicle = useAppStore.getState().selectedVehicle?.key;
-    if (!selectedVehicle) return false;
-    return itemVehicleMap[item]?.includes(selectedVehicle) ?? false;
+    if (!selectedVehicleKey) return false;
+    return itemVehicleMap[item]?.includes(selectedVehicleKey) ?? false;
   };
+
+  const compatibleVehicleNames = itemType
+    ? vehicles
+        .filter((v) => itemVehicleMap[itemType]?.includes(v.key))
+        .map((v) => v.name)
+    : [];
 
   const handleAddPhoto = async () => {
     Alert.alert(
@@ -110,10 +117,11 @@ export default function AdditionalInfo() {
   };
 
   const handleNext = () => {
-    if (!photos.some(Boolean)) {
-      setPhotoError(true);
-      return;
-    }
+    const missingItem = !itemType;
+    const missingPhoto = !photos.some(Boolean);
+    setItemError(missingItem);
+    setPhotoError(missingPhoto);
+    if (missingItem || missingPhoto) return;
     router.push("/(root_screens)/booking/paymentMethod");
   };
 
@@ -172,16 +180,16 @@ export default function AdditionalInfo() {
             <View className="gap-2">
               <Text className="font-semibold">
                 What are you sending?{" "}
-                <Text className="text-xs text-gray-400">(Optional)</Text>
+                <Text className="text-xs text-red-500">*</Text>
               </Text>
               <Dropdown
                 style={{
                   height: 50,
-                  borderColor: "#D1D5DB",
+                  borderColor: itemError ? "#F87171" : "#D1D5DB",
                   borderWidth: 1,
                   borderRadius: 8,
                   paddingHorizontal: 12,
-                  backgroundColor: "white",
+                  backgroundColor: itemError ? "#FEF2F2" : "white",
                 }}
                 placeholderStyle={{color: "#9CA3AF"}}
                 selectedTextStyle={{color: "#111827"}}
@@ -191,16 +199,49 @@ export default function AdditionalInfo() {
                 valueField="value"
                 placeholder="Select item type"
                 value={itemType}
-                onChange={(item) => setItemType(item.value)}
+                onChange={(item) => {
+                  setItemType(item.value);
+                  setItemError(false);
+                }}
               />
-              {itemType && !isItemCompatible(itemType) && (
-                <Text className="mt-1 ml-2 text-xs font-semibold text-red-500">
-                  Warning: Your selected item may not fit in the chosen vehicle.{" "}
-                  <Text className="capitalize">
-                    (Compatible:{" "}
-                    {itemVehicleMap[itemType].join(", ").replaceAll("_", " ")})
-                  </Text>
+              {itemError && (
+                <Text className="ml-1 text-xs font-semibold text-red-500">
+                  Please select what you are sending.
                 </Text>
+              )}
+              {itemType && !isItemCompatible(itemType) && (
+                <View className="flex-row gap-3 p-3 mt-1 rounded-xl border border-amber-300 bg-amber-50">
+                  <Ionicons name="warning" size={20} color="#D97706" />
+                  <View className="flex-1 gap-2">
+                    <View className="gap-0.5">
+                      <Text className="text-sm font-semibold text-amber-800">
+                        Item may not fit this vehicle
+                      </Text>
+                      <Text className="text-xs leading-4 text-amber-700">
+                        Consider going back and choosing a larger vehicle.
+                      </Text>
+                    </View>
+                    {compatibleVehicleNames.length > 0 && (
+                      <View className="gap-1.5">
+                        <Text className="text-xs font-semibold text-amber-800">
+                          Recommended vehicles:
+                        </Text>
+                        <View className="flex-row flex-wrap gap-1.5">
+                          {compatibleVehicleNames.map((name) => (
+                            <View
+                              key={name}
+                              className="px-2.5 py-1 bg-white rounded-full border border-amber-300"
+                            >
+                              <Text className="text-xs font-medium text-amber-800">
+                                {name}
+                              </Text>
+                            </View>
+                          ))}
+                        </View>
+                      </View>
+                    )}
+                  </View>
+                </View>
               )}
             </View>
 

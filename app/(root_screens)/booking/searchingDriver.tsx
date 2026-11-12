@@ -31,6 +31,7 @@ import {
   AppState,
   BackHandler,
   Easing,
+  type LayoutChangeEvent,
   Platform,
   Pressable,
   ScrollView,
@@ -63,6 +64,12 @@ const invalidateBookingLists = () => {
     });
   }
 };
+
+// Radar disc (size-72). It scales down to fit the space left by the offer
+// list, and hides once it would be smaller than RADAR_MIN_SCALE.
+const RADAR_SIZE = 288;
+const RADAR_MIN_SCALE = 0.35;
+const RADAR_HIDDEN_SCALE = 0.01; // not 0: a zero scale can't be inverted
 
 const formatRadius = (km: number) => {
   if (km < 1) {
@@ -303,6 +310,37 @@ export default function SearchingDriver() {
     inputRange: [0, 1],
     outputRange: [0.4, 0],
   });
+
+  // Fit the radar into whatever height its area gets. Transforms don't change
+  // layout, so this can't loop.
+  const radarScale = useRef(new Animated.Value(1)).current;
+  const radarLaidOutRef = useRef(false);
+  const handleRadarLayout = useCallback(
+    (e: LayoutChangeEvent) => {
+      const fit = Math.min(1, (e.nativeEvent.layout.height - 16) / RADAR_SIZE);
+      const target = fit >= RADAR_MIN_SCALE ? fit : RADAR_HIDDEN_SCALE;
+      if (!radarLaidOutRef.current) {
+        radarLaidOutRef.current = true;
+        radarScale.setValue(target);
+        return;
+      }
+      Animated.timing(radarScale, {
+        toValue: target,
+        duration: 250,
+        easing: Easing.out(Easing.quad),
+        useNativeDriver: true,
+      }).start();
+    },
+    [radarScale],
+  );
+  const radarOpacity = radarScale.interpolate({
+    inputRange: [RADAR_HIDDEN_SCALE, RADAR_MIN_SCALE],
+    outputRange: [0, 1],
+    extrapolate: "clamp",
+  });
+
+  // With offers on screen the cards get the space: compact header and toggle.
+  const showOffers = drivers.length > 0 && !waitingForTripStart;
 
   //SOCKETS LISTENER
   useEffect(() => {
@@ -719,71 +757,90 @@ export default function SearchingDriver() {
       style={{flex: 1}}
       contentFit="cover"
     >
-      <View className="flex-1 px-6 pt-10 bg-black/70">
+      <View
+        className="flex-1 px-6 bg-black/70"
+        style={{paddingTop: showOffers ? Math.max(40, inset.top + 12) : 40}}
+      >
         {/* Top Section: Status (ASAP and pooling share the radius search) */}
-        <SearchRadiusIndicator bookingId={bookingId} />
+        <SearchRadiusIndicator bookingId={bookingId} compact={showOffers} />
 
-        {/* Center Section: The Radar */}
-        <View className="items-center justify-center flex-1">
-          {/* Ambient Pulse Glow */}
-          <AnimatedView
-            className="absolute rounded-full size-64 bg-orange-500/50"
+        {/* Center Section: The Radar (takes the leftover height) */}
+        <View
+          className="items-center justify-center flex-1"
+          onLayout={handleRadarLayout}
+          style={{pointerEvents: "none"}}
+        >
+          <Animated.View
             style={{
-              transform: [{scale: pulseScale}],
-              opacity: pulseOpacity,
+              width: RADAR_SIZE,
+              height: RADAR_SIZE,
+              alignItems: "center",
+              justifyContent: "center",
+              opacity: radarOpacity,
+              transform: [{scale: radarScale}],
             }}
-          />
-
-          {/* Main Radar Disc */}
-          <View className="items-center justify-center overflow-hidden border rounded-full size-72 border-white/10 bg-black/40">
-            {/* Background Rings */}
-            {[1, 2, 3].map((i) => (
-              <View
-                key={i}
-                className="absolute rounded-full border-lightPrimary/20"
-                style={{width: i * 80, height: i * 80, borderWidth: 4 - i}}
-              />
-            ))}
-
-            {/* The Rotating Sweep */}
+          >
+            {/* Ambient Pulse Glow */}
             <AnimatedView
+              className="absolute rounded-full size-64 bg-orange-500/50"
               style={{
-                ...StyleSheet.absoluteFillObject,
-                transform: [{rotate: sweepRotate}],
+                transform: [{scale: pulseScale}],
+                opacity: pulseOpacity,
               }}
-            >
-              {/* This View creates the "Pie Slice" sweep */}
-              <LinearGradient
-                colors={["rgba(251, 146, 60, 0.5)", "transparent"]}
-                start={{x: 1, y: 0}}
-                end={{x: 0, y: 1}}
+            />
+  
+            {/* Main Radar Disc */}
+            <View className="items-center justify-center overflow-hidden border rounded-full size-72 border-white/10 bg-black/40">
+              {/* Background Rings */}
+              {[1, 2, 3].map((i) => (
+                <View
+                  key={i}
+                  className="absolute rounded-full border-lightPrimary/20"
+                  style={{width: i * 80, height: i * 80, borderWidth: 4 - i}}
+                />
+              ))}
+  
+              {/* The Rotating Sweep */}
+              <AnimatedView
                 style={{
-                  position: "absolute",
-                  top: 0,
-                  right: 0,
-                  width: "50%",
-                  height: "50%",
-                  borderTopRightRadius: 128, // Matches radius (64*2 / 2)
+                  ...StyleSheet.absoluteFillObject,
+                  transform: [{rotate: sweepRotate}],
                 }}
-              />
-              {/* Leading Scanning Line */}
-              <View className="absolute top-0 left-1/2 w-[2px] h-1/2 bg-orange-400 shadow-lg shadow-orange-500" />
-            </AnimatedView>
-
-            {/* Center Logo Hub */}
-            <View className="items-center justify-center border-2 border-orange-500 rounded-full shadow-2xl size-28 bg-slate-900 shadow-orange-500/50">
-              <Image
-                source={STATIC_IMAGES.fastmetLogo}
-                style={{width: 50, height: 50}}
-                contentFit="fill"
-              />
+              >
+                {/* This View creates the "Pie Slice" sweep */}
+                <LinearGradient
+                  colors={["rgba(251, 146, 60, 0.5)", "transparent"]}
+                  start={{x: 1, y: 0}}
+                  end={{x: 0, y: 1}}
+                  style={{
+                    position: "absolute",
+                    top: 0,
+                    right: 0,
+                    width: "50%",
+                    height: "50%",
+                    borderTopRightRadius: 128, // Matches radius (64*2 / 2)
+                  }}
+                />
+                {/* Leading Scanning Line */}
+                <View className="absolute top-0 left-1/2 w-[2px] h-1/2 bg-orange-400 shadow-lg shadow-orange-500" />
+              </AnimatedView>
+  
+              {/* Center Logo Hub */}
+              <View className="items-center justify-center border-2 border-orange-500 rounded-full shadow-2xl size-28 bg-slate-900 shadow-orange-500/50">
+                <Image
+                  source={STATIC_IMAGES.fastmetLogo}
+                  style={{width: 50, height: 50}}
+                  contentFit="fill"
+                />
+              </View>
             </View>
-          </View>
+          </Animated.View>
         </View>
 
-        {/* Bottom Section: Driver Card and Cancel Button */}
-        <View style={{marginBottom: inset.bottom + 10}}>
-          {drivers.length > 0 && !waitingForTripStart && (
+        {/* Bottom Section: Driver Card and Cancel Button. Shrinks (the list
+            scrolls) when the screen is too short for everything. */}
+        <View style={{marginBottom: inset.bottom + 10, flexShrink: 1}}>
+          {showOffers && (
             <DriverListCard
               drivers={drivers}
               handleRemoveDriver={handleRemoveDriver}
@@ -803,6 +860,7 @@ export default function SearchingDriver() {
                 onChange={submitAutoAccept}
                 hasOffers={drivers.length > 0}
                 pending={autoAcceptPending}
+                compact={showOffers}
               />
             </View>
           )}
@@ -1044,8 +1102,8 @@ const DriverListCard = ({
 
   return (
     <>
-      <View style={{width: "100%", paddingHorizontal: 8}}>
-        <View style={{marginBottom: 12, paddingHorizontal: 4}}>
+      <View style={{width: "100%", paddingHorizontal: 8, flexShrink: 1}}>
+        <View style={{marginBottom: 8, paddingHorizontal: 4}}>
           <Text
             style={{
               color: "rgba(255, 255, 255, 0.9)",
@@ -1059,8 +1117,10 @@ const DriverListCard = ({
           </Text>
         </View>
 
-        <View style={{maxHeight: 280}}>
+        {/* Sized to its cards, shrinking to the room left on screen */}
+        <View style={{flexShrink: 1}}>
           <ScrollView
+            style={{flexGrow: 0, flexShrink: 1}}
             showsVerticalScrollIndicator={false}
             contentContainerStyle={{gap: 4, paddingBottom: 4}}
             nestedScrollEnabled={true}
@@ -1299,7 +1359,14 @@ const DriverRow = memo(
 
 DriverRow.displayName = "DriverRow";
 
-const SearchRadiusIndicator = ({bookingId}: {bookingId: string}) => {
+const SearchRadiusIndicator = ({
+  bookingId,
+  compact = false,
+}: {
+  bookingId: string;
+  /** One pill instead of the full header (offers are on screen). */
+  compact?: boolean;
+}) => {
   const [searchRadius, setSearchRadius] = useState(0.1);
   const [searchAttempt, setSearchAttempt] = useState(1);
   const socket = useSocket();
@@ -1326,6 +1393,21 @@ const SearchRadiusIndicator = ({bookingId}: {bookingId: string}) => {
       socket.off("radiusExpansion", handleRadiusExpansion);
     };
   }, [socket, bookingId]);
+
+  // Same component in both modes so radius/attempt state survives the switch.
+  if (compact) {
+    return (
+      <View className="flex-row items-center self-center max-w-full gap-2 px-4 py-2 border rounded-full bg-orange-500/20 border-orange-500/30">
+        <Ionicons name="radio-outline" size={16} color="#FB923D" />
+        <Text
+          className="text-sm font-semibold text-orange-400 shrink"
+          numberOfLines={1}
+        >
+          Searching · {formatRadius(searchRadius)} · Attempt {searchAttempt}
+        </Text>
+      </View>
+    );
+  }
 
   return (
     <View className="items-center mt-10">

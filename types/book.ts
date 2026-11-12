@@ -117,7 +117,12 @@ export type Booking = {
   completedAt?: string | null;
   cancelledAt: string | null;
   cancelledBy?: "client" | "driver" | "system" | null;
-  cancellationReason?: "no_show_client" | "no_show_driver" | "other" | null;
+  cancellationReason?:
+    | "no_show_client"
+    | "no_show_driver"
+    | "cargo_mismatch"
+    | "other"
+    | null;
   requestedDrivers: RequestedDriver[];
   driver?: Driver;
   voucherApplied?: {

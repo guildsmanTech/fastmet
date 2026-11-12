@@ -668,7 +668,7 @@ export default function PaymentMethod() {
             color="#FFA840"
           />
         </Pressable>
-        <Text className="text-lg font-semibold">Payment Method</Text>
+        <Text className="text-lg font-semibold">Confirm Booking</Text>
         <Text className="absolute text-sm font-semibold right-5 top-3.5">
           Step 4/4
         </Text>
@@ -679,55 +679,6 @@ export default function PaymentMethod() {
         contentContainerStyle={{paddingBottom: bottomPanelHeight + 16}}
         showsVerticalScrollIndicator={false}
       >
-        {/* Voucher Selection */}
-        {selectedVoucher ? (
-          <Pressable
-            onPress={() => setShowVoucherPicker(true)}
-            className="flex-row items-center justify-between px-4 py-3 border border-green-500 rounded-xl bg-green-50"
-          >
-            <View className="flex-row items-center flex-1 gap-3">
-              <View className="items-center justify-center w-10 h-10 bg-green-100 rounded-full">
-                <Ionicons name="ticket" size={24} color="#10B981" />
-              </View>
-              <View className="flex-1">
-                <Text className="text-sm font-semibold text-green-900">
-                  {selectedVoucher.reward.voucherId?.code}
-                </Text>
-                <Text className="text-xs text-green-700">
-                  Saving {formatCurrency(selectedVoucher.discountAmount)}
-                </Text>
-              </View>
-            </View>
-            <Pressable
-              onPress={handleRemoveVoucher}
-              hitSlop={10}
-              className="p-1 ml-2"
-            >
-              <Ionicons name="close-circle" size={24} color="#EF4444" />
-            </Pressable>
-          </Pressable>
-        ) : (
-          <Pressable
-            onPress={() => setShowVoucherPicker(true)}
-            className="flex-row items-center justify-between px-4 py-3 bg-white border border-gray-300 border-dashed rounded-xl active:bg-gray-50"
-          >
-            <View className="flex-row items-center gap-3">
-              <View className="items-center justify-center w-10 h-10 rounded-full bg-orange-50">
-                <Ionicons name="ticket-outline" size={24} color="#FFA840" />
-              </View>
-              <View>
-                <Text className="text-sm font-medium text-gray-800">
-                  Use Voucher
-                </Text>
-                <Text className="text-xs text-gray-500">
-                  Apply discount to your booking
-                </Text>
-              </View>
-            </View>
-            <Ionicons name="chevron-forward" size={20} color="#9CA3AF" />
-          </Pressable>
-        )}
-
         {/* Payment Method Group */}
         <View>
           <Text className="mb-2 ml-1 text-xs font-semibold text-gray-500 uppercase">
@@ -792,39 +743,102 @@ export default function PaymentMethod() {
           </View>
         </View>
 
-        {/* Delivery confirmation */}
-        <Pressable
-          onPress={() => setRequireSignature((v) => !v)}
-          disabled={loading}
-          className="flex-row items-center justify-between px-4 py-3 bg-white border border-gray-200 rounded-xl active:bg-gray-50"
-        >
-          <View className="flex-row items-center flex-1 gap-3">
-            <View className="items-center justify-center w-10 h-10 rounded-full bg-orange-50">
-              <Ionicons name="create-outline" size={22} color="#FFA840" />
-            </View>
-            <View className="flex-1">
-              <Text className="text-sm font-medium text-gray-800">
-                Delivery Signature
-              </Text>
-              <Text className="text-xs text-gray-500">
-                Require receiver&apos;s signature at drop-off.
-              </Text>
-            </View>
-          </View>
-          <Ionicons
-            name={requireSignature ? "checkbox" : "square-outline"}
-            size={24}
-            color={requireSignature ? "#FFA840" : "#9CA3AF"}
-          />
-        </Pressable>
+        {/* Voucher */}
+        <View>
+          <Text className="mb-2 ml-1 text-xs font-semibold text-gray-500 uppercase">
+            Voucher
+          </Text>
+          {selectedVoucher ? (
+            <Pressable
+              onPress={() => setShowVoucherPicker(true)}
+              className="flex-row items-center justify-between px-4 py-3 border border-green-500 rounded-xl bg-green-50"
+            >
+              <View className="flex-row items-center flex-1 gap-3">
+                <View className="items-center justify-center w-10 h-10 bg-green-100 rounded-full">
+                  <Ionicons name="ticket" size={24} color="#10B981" />
+                </View>
+                <View className="flex-1">
+                  <Text className="text-sm font-semibold text-green-900">
+                    {selectedVoucher.reward.voucherId?.code}
+                  </Text>
+                  <Text className="text-xs text-green-700">
+                    Saving {formatCurrency(selectedVoucher.discountAmount)}
+                  </Text>
+                </View>
+              </View>
+              <Pressable
+                onPress={handleRemoveVoucher}
+                hitSlop={10}
+                className="p-1 ml-2"
+              >
+                <Ionicons name="close-circle" size={24} color="#EF4444" />
+              </Pressable>
+            </Pressable>
+          ) : (
+            <Pressable
+              onPress={() => setShowVoucherPicker(true)}
+              className="flex-row items-center justify-between px-4 py-3 bg-white border border-gray-200 rounded-xl active:bg-gray-50"
+            >
+              <View className="flex-row items-center gap-3">
+                <View className="items-center justify-center w-10 h-10 rounded-full bg-orange-50">
+                  <Ionicons name="ticket-outline" size={24} color="#FFA840" />
+                </View>
+                <View>
+                  <Text className="text-sm font-medium text-gray-800">
+                    Use Voucher
+                  </Text>
+                  <Text className="text-xs text-gray-500">
+                    Apply discount to your booking
+                  </Text>
+                </View>
+              </View>
+              <Ionicons name="chevron-forward" size={20} color="#9CA3AF" />
+            </Pressable>
+          )}
+        </View>
 
-        {/* The first driver to offer gets the booking. Can also be changed
-            while waiting for a driver. */}
-        <AutoAcceptToggle
-          value={autoAccept}
-          onChange={setAutoAccept}
-          disabled={loading}
-        />
+        {/* Booking Options */}
+        <View>
+          <Text className="mb-2 ml-1 text-xs font-semibold text-gray-500 uppercase">
+            Booking Options
+          </Text>
+          <View className="overflow-hidden bg-white border border-gray-200 rounded-xl">
+            {/* Delivery confirmation */}
+            <Pressable
+              onPress={() => setRequireSignature((v) => !v)}
+              disabled={loading}
+              className="flex-row items-center justify-between px-4 py-3 bg-white border-b border-gray-100 active:bg-gray-50"
+            >
+              <View className="flex-row items-center flex-1 gap-3">
+                <View className="items-center justify-center w-10 h-10 rounded-full bg-orange-50">
+                  <Ionicons name="create-outline" size={22} color="#FFA840" />
+                </View>
+                <View className="flex-1">
+                  <Text className="text-sm font-medium text-gray-800">
+                    Delivery Signature
+                  </Text>
+                  <Text className="text-xs text-gray-500">
+                    Require receiver&apos;s signature at drop-off.
+                  </Text>
+                </View>
+              </View>
+              <Ionicons
+                name={requireSignature ? "checkbox" : "square-outline"}
+                size={24}
+                color={requireSignature ? "#FFA840" : "#9CA3AF"}
+              />
+            </Pressable>
+
+            {/* The first driver to offer gets the booking. Can also be
+                changed while waiting for a driver. */}
+            <AutoAcceptToggle
+              value={autoAccept}
+              onChange={setAutoAccept}
+              disabled={loading}
+              bare
+            />
+          </View>
+        </View>
       </ScrollView>
       <View
         onLayout={(e) => setBottomPanelHeight(e.nativeEvent.layout.height)}
