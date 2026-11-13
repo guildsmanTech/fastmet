@@ -7,6 +7,7 @@ import {
   BookingPickedUpPayload,
   BookingQueueUpdatedPayload,
   DriverArrivedPayload,
+  PickupDueUpdatedPayload,
   RequestedDriver,
   TipUpdatedPayload,
   WaitingFeeState,
@@ -407,6 +408,13 @@ const applyArrival = (
         ? {arrivedAtPickUp: booking.arrivedAtPickUp ?? payload.arrivedAt}
         : {arrivedAtDropOff: booking.arrivedAtDropOff ?? payload.arrivedAt}
       : {}),
+    // GPS-checked arrival: ends the driver no-show timer (keeps the first).
+    ...(stage === "pickup" && payload.pickupArrivalVerifiedAt
+      ? {
+          pickupArrivalVerifiedAt:
+            booking.pickupArrivalVerifiedAt ?? payload.pickupArrivalVerifiedAt,
+        }
+      : {}),
     ...(isWaitingFeeState(payload.waitingFee)
       ? {waitingFee: payload.waitingFee}
       : {}),
@@ -702,6 +710,31 @@ export const bookingDriverReassigned = (socket: Socket) => {
   };
   socket.on("bookingDriverReassigned", handler);
   return () => socket.off("bookingDriverReassigned", handler);
+};
+
+/**
+ * `pickupDueUpdated`: the server set (or cleared) when the driver should
+ * reach the pickup and from when the customer may cancel as a driver no-show.
+ * Patched in right away, then refetched: a refetch already in flight would
+ * otherwise bring back the old values over the patch.
+ */
+export const pickupDueUpdated = (socket: Socket) => {
+  const handler = (payload: PickupDueUpdatedPayload) => {
+    if (!payload?.bookingId) return;
+    noteServerNow(payload.serverNow);
+    patchActiveBooking(payload.bookingId, (booking) => ({
+      ...booking,
+      pickupDueAt: payload.pickupDueAt ?? null,
+      noShowCancelAt: payload.noShowCancelAt ?? null,
+    }));
+    void queryClient.invalidateQueries({
+      queryKey: ["userBooking", payload.bookingId],
+    });
+    void queryClient.invalidateQueries({queryKey: ["userBookings", "active"]});
+  };
+
+  socket.on("pickupDueUpdated", handler);
+  return () => socket.off("pickupDueUpdated", handler);
 };
 
 /**

@@ -73,8 +73,26 @@ export type WaitingFeeUpdatedPayload = {
 export type DriverArrivedPayload = {
   bookingId: string;
   arrivedAt?: string | null;
+  /**
+   * Pickup only: set when the driver's GPS was at the pickup. Stops the
+   * driver no-show timer; null when the location check failed.
+   */
+  pickupArrivalVerifiedAt?: string | null;
   waitingFee?: WaitingFeeState;
   waitingFeeTerms?: WaitingFeeTerms | null;
+  /** Server time (ms epoch) when sent. */
+  serverNow?: number;
+};
+
+/**
+ * `pickupDueUpdated`: when the driver should reach the pickup and when the
+ * customer may cancel as a driver no-show. Both null while it doesn't apply
+ * yet (the driver is finishing a priority delivery or earlier pooling stops).
+ */
+export type PickupDueUpdatedPayload = {
+  bookingId: string;
+  pickupDueAt: string | null;
+  noShowCancelAt: string | null;
   /** Server time (ms epoch) when sent. */
   serverNow?: number;
 };
@@ -151,6 +169,16 @@ export type Booking = {
   isPriority?: boolean;
   /** When the driver became free to work on this booking (null while behind a priority one). */
   unlockedAt?: string | null;
+  /**
+   * When the driver should reach the pickup (server-set: their route ETA,
+   * including their earlier bookings, or the scheduled time). Null while it
+   * doesn't apply yet.
+   */
+  pickupDueAt?: string | null;
+  /** From when the customer may cancel as a driver no-show (server-set). */
+  noShowCancelAt?: string | null;
+  /** The driver's GPS-checked arrival at the pickup: ends the no-show timer. */
+  pickupArrivalVerifiedAt?: string | null;
   /** In-progress bookings: the rest of the driver's work. Null when not applicable. */
   driverQueue?: DriverQueue | null;
   selectedVehicle: {

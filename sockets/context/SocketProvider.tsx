@@ -26,6 +26,7 @@ import {
   bookingDriverReassigned,
   bookingNeedsContinuance,
   bookingQueueUpdated,
+  pickupDueUpdated,
   continuanceCancelledClient,
   cancelScheduleDriverOffer,
   driverArrivedAtDropoff,
@@ -206,6 +207,7 @@ export default function SocketProvider({
     const cleanupDriverReassigned = bookingDriverReassigned(socket);
     const cleanupContinuanceCancelled = continuanceCancelledClient(socket);
     const cleanupBookingQueueUpdated = bookingQueueUpdated(socket);
+    const cleanupPickupDueUpdated = pickupDueUpdated(socket);
     const cleanupTipUpdated = tipUpdated(socket);
     const cleanupAutoAcceptUpdated = autoAcceptUpdated(socket);
     const cleanupDriverAssignedRefresh = driverAssignedRefresh(socket);
@@ -235,6 +237,7 @@ export default function SocketProvider({
       cleanupDriverReassigned();
       cleanupContinuanceCancelled();
       cleanupBookingQueueUpdated();
+      cleanupPickupDueUpdated();
       cleanupTipUpdated();
       cleanupAutoAcceptUpdated();
       cleanupDriverAssignedRefresh();

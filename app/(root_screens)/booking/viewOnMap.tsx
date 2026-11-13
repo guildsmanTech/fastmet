@@ -3,6 +3,7 @@ import DriverPhotoPair from "@/components/DriverPhotoPair";
 import DriverWorkloadNotice from "@/components/DriverWorkloadNotice";
 import LiveTrackingMapScreen from "@/components/maps/LiveTrackingMapScreen";
 import {describeDriverQueue} from "@/utils/helpers/driverWorkload";
+import {arriveByMs, formatClockTime} from "@/utils/helpers/noShow";
 import {useShareRouteMutation} from "@/mutations/booking";
 import {useBooking} from "@/queries/bookingQueries";
 import {
@@ -254,6 +255,8 @@ export default function ViewOnMap() {
     booking.bookingType?.type === "pooling" || booking.isPriority
       ? null
       : describeDriverQueue(booking.driverQueue);
+  // Server-set pickup due time; hidden once the driver arrives or picks up.
+  const arriveBy = arriveByMs(booking);
 
   return (
     <SafeAreaView
@@ -303,6 +306,18 @@ export default function ViewOnMap() {
 
           {booking.status !== "need_continuance" && driverQueueLabel && (
             <DriverWorkloadNotice label={driverQueueLabel} />
+          )}
+
+          {arriveBy !== null && (
+            <View className="flex-row items-center justify-center gap-1.5">
+              <Ionicons name="time-outline" size={16} color="#4B5563" />
+              <Text className="text-sm text-gray-600">
+                Driver should arrive by{" "}
+                <Text className="font-semibold text-gray-800">
+                  {formatClockTime(arriveBy)}
+                </Text>
+              </Text>
+            </View>
           )}
 
           <WaitingFeeBanner booking={booking} />

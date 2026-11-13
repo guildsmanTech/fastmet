@@ -1,44 +1,19 @@
-import { useState, useEffect } from "react";
+import {useServerNow} from "@/hooks/useServerNow";
+import {
+  NoShowBarState,
+  NoShowBooking,
+  noShowApplies,
+  noShowBarState,
+} from "@/utils/helpers/noShow";
 
-export interface CancelTimerState {
-  canCancel: boolean;
-  remainingMs: number;
-  remainingMinutes: number;
-  remainingSeconds: number;
-}
-
-export function useCancelBookingTimer(
-  referenceTime: Date | null,
-  graceMinutes: number
-): CancelTimerState {
-  const [now, setNow] = useState(Date.now());
-
-  useEffect(() => {
-    const interval = setInterval(() => {
-      setNow(Date.now());
-    }, 1000);
-
-    return () => clearInterval(interval);
-  }, []);
-
-  if (!referenceTime) {
-    return {
-      canCancel: false,
-      remainingMs: graceMinutes * 60 * 1000,
-      remainingMinutes: graceMinutes,
-      remainingSeconds: 0,
-    };
-  }
-
-  const referenceMs = new Date(referenceTime).getTime();
-  const graceMs = graceMinutes * 60 * 1000;
-  const elapsed = now - referenceMs;
-  const remaining = Math.max(0, graceMs - elapsed);
-
-  return {
-    canCancel: elapsed >= graceMs,
-    remainingMs: remaining,
-    remainingMinutes: Math.floor(remaining / 60000),
-    remainingSeconds: Math.floor((remaining % 60000) / 1000),
-  };
+/**
+ * The driver no-show cancel bar's state, ticking every second while there is
+ * a server cancel time to count down to. Uses the server-corrected clock and
+ * re-reads it on return to the foreground (iOS pauses timers in the
+ * background), so the button turns on when the server allows the cancel.
+ */
+export function useCancelBookingTimer(booking: NoShowBooking): NoShowBarState {
+  const ticking = noShowApplies(booking) && !!booking.noShowCancelAt;
+  const now = useServerNow(ticking);
+  return noShowBarState(booking, now);
 }

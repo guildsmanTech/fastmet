@@ -2,7 +2,6 @@ import WaitingFeeBanner from "@/components/WaitingFeeBanner";
 import {waitingFeeTotal} from "@/utils/helpers/waitingFee";
 import CancelBookingButton from "@/components/CancelBookingButton";
 import DriverWorkloadNotice from "@/components/DriverWorkloadNotice";
-import { useBookingSettings } from "@/hooks/useBookingSettings";
 import useSeeMoreDetails from "@/hooks/useSeeMoreDetails";
 import { useUserBookings } from "@/queries/bookingQueries";
 import {
@@ -14,6 +13,7 @@ import { ActiveBooking, Driver } from "@/types/book";
 import { createConversationId } from "@/utils/helpers/booking";
 import { describeDriverQueue } from "@/utils/helpers/driverWorkload";
 import { formatLocation } from "@/utils/helpers/location";
+import { arriveByMs, formatClockTime } from "@/utils/helpers/noShow";
 import { pushOnce } from "@/utils/helpers/navigation";
 import { openChat as openChatScreen } from "@/utils/helpers/openChat";
 import { Ionicons } from "@expo/vector-icons";
@@ -170,7 +170,6 @@ const ActiveCard = ({
   onCancelled,
   clientUnreadByConversationId,
 }: ActiveCardProps) => {
-  const { driverNoShowMinutes } = useBookingSettings();
   const {
     _id: id,
     selectedVehicle: { name: vehicle, maxLoadKg = 0 },
@@ -180,7 +179,6 @@ const ActiveCard = ({
     paymentMethod,
     driver,
     bookingType,
-    activeAt,
   } = booking;
   // Fare + tip + waiting fee so far: what the customer pays the driver.
   const amount =
@@ -204,38 +202,11 @@ const ActiveCard = ({
   };
 
   const isPooling = bookingType.type === "pooling";
-  // A regular booking waits while its driver finishes a priority delivery.
-  const waitingForPriority =
-    !isPooling &&
-    booking.isPriority !== true &&
-    booking.driverQueue?.waitingForPriority === true;
   const queueLabel =
     isPooling || booking.isPriority ? null : describeDriverQueue(booking.driverQueue);
-
-  const getBaseReferenceTime = (): Date | null => {
-    if (bookingType.type === "schedule") {
-      return new Date(bookingType.value);
-    }
-    if (bookingType.type === "asap" && activeAt) {
-      return new Date(activeAt);
-    }
-    // TODO: For pooling, need to get last completed stop time from backend
-    // For now, use activeAt as fallback
-    if (bookingType.type === "pooling" && activeAt) {
-      return new Date(activeAt);
-    }
-    return null;
-  };
-
-  // Same rule as the server: the no-show wait counts from when the driver
-  // became free to come (after a priority delivery), whichever is later.
-  const getReferenceTime = (): Date | null => {
-    const base = getBaseReferenceTime();
-    if (isPooling || !booking.unlockedAt) return base;
-    const unlockedAt = new Date(booking.unlockedAt);
-    if (!base) return unlockedAt;
-    return unlockedAt.getTime() > base.getTime() ? unlockedAt : base;
-  };
+  // Server-set: the driver's route ETA (with their earlier bookings) or the
+  // scheduled time. Hidden once they arrive or pick up.
+  const arriveBy = arriveByMs(booking);
 
   return (
     // Outer view: shadow only, no overflow-hidden (elevation + overflow-hidden
@@ -302,6 +273,18 @@ const ActiveCard = ({
           {booking.status !== "need_continuance" && queueLabel && (
             <View className="px-4 pt-3">
               <DriverWorkloadNotice variant="pill" label={queueLabel} />
+            </View>
+          )}
+
+          {arriveBy !== null && (
+            <View className="flex-row gap-1.5 items-center px-4 pt-3">
+              <Ionicons name="time-outline" size={16} color="#4B5563" />
+              <Text className="text-sm text-gray-600">
+                Driver should arrive by{" "}
+                <Text className="font-semibold text-gray-800">
+                  {formatClockTime(arriveBy)}
+                </Text>
+              </Text>
             </View>
           )}
 
@@ -419,18 +402,13 @@ const ActiveCard = ({
           </View>
         </Pressable>
 
-        {/* Driver no-show cancel only applies before pickup (server rule). */}
+        {/* Driver no-show cancel: before pickup, until the driver's
+            GPS-checked arrival (server rule; hidden otherwise). */}
         {booking.status === "active" && (
           <CancelBookingButton
             bookingId={id}
-            referenceTime={getReferenceTime()}
-            graceMinutes={driverNoShowMinutes}
+            booking={booking}
             onCancelled={onCancelled}
-            blockedReason={
-              waitingForPriority
-                ? "Your driver is finishing a priority delivery first. The no-show timer starts once they head to you."
-                : null
-            }
           />
         )}
       </View>
