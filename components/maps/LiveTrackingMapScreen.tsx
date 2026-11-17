@@ -24,6 +24,12 @@ import {
   shortestAngleDelta,
   splitRouteAt,
 } from "@/utils/helpers/routeGeometry";
+import {
+  HIDDEN_MARKER_COORD,
+  KEEP_MAP_CHILDREN_MOUNTED,
+  HIDDEN_LINE,
+  markerVisibility,
+} from "@/utils/helpers/mapChildren";
 import {Ionicons} from "@expo/vector-icons";
 import {useFocusEffect} from "expo-router";
 import React, {memo, useCallback, useEffect, useMemo, useRef, useState} from "react";
@@ -540,6 +546,21 @@ export default function LiveTrackingMapScreen({
     ? `Driver - ${driver.name.replace(/\b\w/g, (c) => c.toUpperCase())}`
     : "Your Driver";
 
+  // Map overlays; null = not shown. On iOS they stay mounted and are hidden
+  // instead (see KEEP_MAP_CHILDREN_MOUNTED): the route result used to swap
+  // polylines in and out while the map was on screen, which crashed iOS.
+  const traveledCoords =
+    progress && progress.traveled.length > 1 ? progress.traveled : null;
+  const remainingCoords =
+    progress && progress.remaining.length > 1 ? progress.remaining : null;
+  // Route not available yet: hint the direction with a dashed line.
+  // Also the pooling / shared line: direction only, since the driver may stop elsewhere first.
+  // Not while a priority delivery comes first: the driver is heading elsewhere.
+  const hintCoords =
+    !progress && markerPoint && target && !waitingForPriority
+      ? [markerPoint, target]
+      : null;
+
   return (
     <View className="flex-1">
       {region && (
@@ -558,9 +579,9 @@ export default function LiveTrackingMapScreen({
             if (details?.isGesture) stopFollowing();
           }}
         >
-          {progress && progress.traveled.length > 1 && (
+          {(KEEP_MAP_CHILDREN_MOUNTED || traveledCoords) && (
             <Polyline
-              coordinates={progress.traveled}
+              coordinates={traveledCoords ?? HIDDEN_LINE}
               strokeWidth={5}
               strokeColor={ROUTE_TRAVELED}
               lineCap="round"
@@ -568,10 +589,10 @@ export default function LiveTrackingMapScreen({
               zIndex={1}
             />
           )}
-          {progress && progress.remaining.length > 1 && (
+          {(KEEP_MAP_CHILDREN_MOUNTED || remainingCoords) && (
             <>
               <Polyline
-                coordinates={progress.remaining}
+                coordinates={remainingCoords ?? HIDDEN_LINE}
                 strokeWidth={8}
                 strokeColor={ROUTE_CASING}
                 lineCap="round"
@@ -579,7 +600,7 @@ export default function LiveTrackingMapScreen({
                 zIndex={2}
               />
               <Polyline
-                coordinates={progress.remaining}
+                coordinates={remainingCoords ?? HIDDEN_LINE}
                 strokeWidth={5}
                 strokeColor={ROUTE_FILL}
                 lineCap="round"
@@ -588,12 +609,9 @@ export default function LiveTrackingMapScreen({
               />
             </>
           )}
-          {/* Route not available yet: hint the direction with a dashed line */}
-          {/* Also the pooling / shared line: direction only, since the driver may stop elsewhere first */}
-          {/* Not while a priority delivery comes first: the driver is heading elsewhere */}
-          {!progress && markerPoint && target && !waitingForPriority && (
+          {(KEEP_MAP_CHILDREN_MOUNTED || hintCoords) && (
             <Polyline
-              coordinates={[markerPoint, target]}
+              coordinates={hintCoords ?? HIDDEN_LINE}
               strokeWidth={3}
               strokeColor={ROUTE_FILL}
               lineDashPattern={[10, 10]}
@@ -618,9 +636,10 @@ export default function LiveTrackingMapScreen({
             />
           )}
 
-          {markerPoint && (
+          {(KEEP_MAP_CHILDREN_MOUNTED || markerPoint) && (
             <DriverMarker
-              coordinate={markerPoint}
+              coordinate={markerPoint ?? HIDDEN_MARKER_COORD}
+              hidden={!markerPoint}
               rotation={markerRotation}
               gasCategory={gasCategory}
               title={driverTitle}
@@ -706,14 +725,18 @@ const PinMarker = memo(function PinMarker({
 /**
  * Glides between GPS points instead of jumping. The marker stays mounted
  * (stable key) so only its native position/rotation change.
+ * `hidden` (iOS only, before the first location) parks it invisible at
+ * HIDDEN_MARKER_COORD; the first real point is far away, so it jumps there.
  */
 const DriverMarker = memo(function DriverMarker({
   coordinate,
+  hidden = false,
   rotation,
   gasCategory,
   title,
 }: {
   coordinate: LatLng;
+  hidden?: boolean;
   rotation: number;
   gasCategory: GasCategory;
   title: string;
@@ -765,6 +788,7 @@ const DriverMarker = memo(function DriverMarker({
       coordinate={{latitude: shown.latitude, longitude: shown.longitude}}
       rotation={shown.rotation}
       flat
+      {...markerVisibility(!hidden)}
       title={title}
       anchor={{x: 0.5, y: 0.5}}
       tracksViewChanges={tracksViewChanges}

@@ -1,5 +1,11 @@
 import {STATIC_IMAGES} from "@/utils/constants";
 import {formatMeters} from "@/utils/helpers/location";
+import {
+  HIDDEN_MARKER_COORD,
+  KEEP_MAP_CHILDREN_MOUNTED,
+  HIDDEN_LINE,
+  markerVisibility,
+} from "@/utils/helpers/mapChildren";
 import {Ionicons} from "@expo/vector-icons";
 import {Image} from "expo-image";
 import React, {RefObject} from "react";
@@ -114,19 +120,25 @@ const MapPinStepView: React.FC<MapPinStepViewProps> = ({
           }}
           onRegionChangeComplete={onRegionChangeComplete}
         >
-          {roadCoord && (
+          {/* On iOS these stay mounted and are hidden instead (see KEEP_MAP_CHILDREN_MOUNTED) */}
+          {(KEEP_MAP_CHILDREN_MOUNTED || roadCoord) && (
             <>
               <Polyline
-                coordinates={[
-                  roadCoord,
-                  {latitude: markerCoord.lat, longitude: markerCoord.lng},
-                ]}
+                coordinates={
+                  roadCoord
+                    ? [
+                        roadCoord,
+                        {latitude: markerCoord.lat, longitude: markerCoord.lng},
+                      ]
+                    : HIDDEN_LINE
+                }
                 strokeWidth={3}
                 strokeColor="#6B7280"
                 lineDashPattern={[6, 6]}
               />
               <Marker
-                coordinate={roadCoord}
+                coordinate={roadCoord ?? HIDDEN_MARKER_COORD}
+                {...markerVisibility(!!roadCoord)}
                 anchor={{x: 0.5, y: 0.5}}
                 title="Nearest road"
                 description="The driver can only reach this point"

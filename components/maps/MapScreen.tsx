@@ -4,6 +4,12 @@ import {LocationDetails, RouteData} from "@/types/book";
 import {STATIC_IMAGES} from "@/utils/constants";
 import {formatDuration} from "@/utils/helpers/date";
 import {getFastCurrentPosition} from "@/utils/helpers/location";
+import {
+  HIDDEN_MARKER_COORD,
+  KEEP_MAP_CHILDREN_MOUNTED,
+  HIDDEN_LINE,
+  markerVisibility,
+} from "@/utils/helpers/mapChildren";
 import {Image} from "expo-image";
 import * as Location from "expo-location";
 import {useFocusEffect} from "expo-router";
@@ -219,6 +225,8 @@ const MapScreen = forwardRef<MapScreenHandle, Props>(function MapScreen(
     }
   }, [pickUp, dropOff, isAnimating, setRegion]);
 
+  const hasRoute = routeCoordinates.length > 0;
+
   return (
     <View className="flex-1">
       <MapView
@@ -248,10 +256,11 @@ const MapScreen = forwardRef<MapScreenHandle, Props>(function MapScreen(
           }
         }}
       >
+        {/* On iOS, children stay mounted and are hidden instead (see KEEP_MAP_CHILDREN_MOUNTED) */}
         {/* Casing — dark, wide, sits underneath */}
-        {routeCoordinates.length > 0 && (
+        {(KEEP_MAP_CHILDREN_MOUNTED || hasRoute) && (
           <Polyline
-            coordinates={routeCoordinates}
+            coordinates={hasRoute ? routeCoordinates : HIDDEN_LINE}
             strokeWidth={7}
             strokeColor="#0052CC"
             lineCap="round"
@@ -261,9 +270,9 @@ const MapScreen = forwardRef<MapScreenHandle, Props>(function MapScreen(
         )}
 
         {/* Fill — brand blue, narrower, on top */}
-        {routeCoordinates.length > 0 && (
+        {(KEEP_MAP_CHILDREN_MOUNTED || hasRoute) && (
           <Polyline
-            coordinates={routeCoordinates}
+            coordinates={hasRoute ? routeCoordinates : HIDDEN_LINE}
             strokeWidth={4}
             strokeColor="#4D9FFF"
             lineCap="round"
@@ -273,13 +282,20 @@ const MapScreen = forwardRef<MapScreenHandle, Props>(function MapScreen(
         )}
 
         {/* MARKERS LAST - renders on top */}
-        {pickUp && (
+        {(KEEP_MAP_CHILDREN_MOUNTED || pickUp) && (
           <Marker
-            key={`pickup-${pickUp.coords.lat}-${pickUp.coords.lng}`}
-            coordinate={{
-              latitude: pickUp.coords.lat,
-              longitude: pickUp.coords.lng,
-            }}
+            // iOS: stable key, so a new pin moves the marker instead of remounting it
+            key={
+              KEEP_MAP_CHILDREN_MOUNTED || !pickUp
+                ? "pickup"
+                : `pickup-${pickUp.coords.lat}-${pickUp.coords.lng}`
+            }
+            coordinate={
+              pickUp
+                ? {latitude: pickUp.coords.lat, longitude: pickUp.coords.lng}
+                : HIDDEN_MARKER_COORD
+            }
+            {...markerVisibility(!!pickUp)}
             title="Pick Up"
             anchor={{x: 0.5, y: 1}}
             tracksViewChanges={tracksViewChanges}
@@ -294,13 +310,19 @@ const MapScreen = forwardRef<MapScreenHandle, Props>(function MapScreen(
           </Marker>
         )}
 
-        {dropOff && (
+        {(KEEP_MAP_CHILDREN_MOUNTED || dropOff) && (
           <Marker
-            key={`dropoff-${dropOff.coords.lat}-${dropOff.coords.lng}`}
-            coordinate={{
-              latitude: dropOff.coords.lat,
-              longitude: dropOff.coords.lng,
-            }}
+            key={
+              KEEP_MAP_CHILDREN_MOUNTED || !dropOff
+                ? "dropoff"
+                : `dropoff-${dropOff.coords.lat}-${dropOff.coords.lng}`
+            }
+            coordinate={
+              dropOff
+                ? {latitude: dropOff.coords.lat, longitude: dropOff.coords.lng}
+                : HIDDEN_MARKER_COORD
+            }
+            {...markerVisibility(!!dropOff)}
             title="Drop Off"
             anchor={{x: 0.5, y: 1}}
             tracksViewChanges={tracksViewChanges}
