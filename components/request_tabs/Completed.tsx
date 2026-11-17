@@ -197,7 +197,8 @@ type CompleteCardProps = {
   completedTime: string;
   canReport: boolean;
   reportStatus?: "pending" | "resolved" | "dismissed" | null;
-  driver: Driver;
+  /** Null when the driver's account no longer exists. */
+  driver: Driver | null;
   onPressSeeMore: () => void;
   onPressReport: () => void;
 };
@@ -263,19 +264,25 @@ const CompletedCard = ({
             Driver
           </Text>
           <View className="flex-row justify-between items-center">
-            <View className="flex-row gap-2 justify-center items-center flex-1 mr-2">
-              <DriverPhotoPair
-                profilePictureUrl={driver.profilePictureUrl}
-                plateImage={driver.plateImage}
-                rating={driver.rating}
-                onPressPhoto={() => onPressSeeMore()}
-              />
-              <View className="flex-1">
-                <Text className="text-lg font-semibold text-gray-800 capitalize">
-                  {driver.name}
-                </Text>
+            {driver ? (
+              <View className="flex-row gap-2 justify-center items-center flex-1 mr-2">
+                <DriverPhotoPair
+                  profilePictureUrl={driver.profilePictureUrl}
+                  plateImage={driver.plateImage}
+                  rating={driver.rating}
+                  onPressPhoto={() => onPressSeeMore()}
+                />
+                <View className="flex-1">
+                  <Text className="text-lg font-semibold text-gray-800 capitalize">
+                    {driver.name}
+                  </Text>
+                </View>
               </View>
-            </View>
+            ) : (
+              <Text className="flex-1 mr-2 text-base text-gray-500">
+                Driver no longer available
+              </Text>
+            )}
 
             <BookingReportAction
               canReport={canReport}

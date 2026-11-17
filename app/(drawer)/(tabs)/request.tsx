@@ -1,11 +1,17 @@
 import NotLoggedIn from "@/components/notLoggedIn";
+import ScreenErrorBoundary from "@/components/ScreenErrorBoundary";
+import { queryClient } from "@/lib/queryClient";
 import ActiveRoute from "@/components/request_tabs/Active";
 import CancelledRoute from "@/components/request_tabs/Cancelled";
 import CompletedRoute from "@/components/request_tabs/Completed";
 import RequestRoute from "@/components/request_tabs/Request";
 import { useAuth } from "@/hooks/useAuth";
 import { useBookingCounts } from "@/queries/bookingQueries";
-import { useFocusEffect, useLocalSearchParams } from "expo-router";
+import {
+  type ErrorBoundaryProps,
+  useFocusEffect,
+  useLocalSearchParams,
+} from "expo-router";
 import { useCallback, useState } from "react";
 import {
   ActivityIndicator,
@@ -81,6 +87,18 @@ function CustomTabBar({ navigationState, jumpTo, counts }: CustomTabBarProps) {
         }}
       />
     </View>
+  );
+}
+
+// A booking the cards can't render shows this instead of closing the app.
+// Try again drops the cached lists first, so it doesn't re-render the same data.
+export function ErrorBoundary(props: ErrorBoundaryProps) {
+  return (
+    <ScreenErrorBoundary
+      {...props}
+      screen="request"
+      onReset={() => queryClient.resetQueries({ queryKey: ["userBookings"] })}
+    />
   );
 }
 
