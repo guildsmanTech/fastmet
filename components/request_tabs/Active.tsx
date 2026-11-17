@@ -13,7 +13,6 @@ import { ActiveBooking, Driver } from "@/types/book";
 import { createConversationId } from "@/utils/helpers/booking";
 import { describeDriverQueue } from "@/utils/helpers/driverWorkload";
 import { formatLocation } from "@/utils/helpers/location";
-import { arriveByMs, formatClockTime } from "@/utils/helpers/noShow";
 import { pushOnce } from "@/utils/helpers/navigation";
 import { openChat as openChatScreen } from "@/utils/helpers/openChat";
 import { Ionicons } from "@expo/vector-icons";
@@ -204,9 +203,6 @@ const ActiveCard = ({
   const isPooling = bookingType.type === "pooling";
   const queueLabel =
     isPooling || booking.isPriority ? null : describeDriverQueue(booking.driverQueue);
-  // Server-set: the driver's route ETA (with their earlier bookings) or the
-  // scheduled time. Hidden once they arrive or pick up.
-  const arriveBy = arriveByMs(booking);
 
   return (
     // Outer view: shadow only, no overflow-hidden (elevation + overflow-hidden
@@ -284,18 +280,6 @@ const ActiveCard = ({
           {booking.status !== "need_continuance" && queueLabel && (
             <View className="px-4 pt-3">
               <DriverWorkloadNotice variant="pill" label={queueLabel} />
-            </View>
-          )}
-
-          {arriveBy !== null && (
-            <View className="flex-row gap-1.5 items-center px-4 pt-3">
-              <Ionicons name="time-outline" size={16} color="#4B5563" />
-              <Text className="text-sm text-gray-600">
-                Driver should arrive by{" "}
-                <Text className="font-semibold text-gray-800">
-                  {formatClockTime(arriveBy)}
-                </Text>
-              </Text>
             </View>
           )}
 

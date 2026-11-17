@@ -72,12 +72,6 @@ export function noShowBarState(
     : {kind: "canCancel", cancelAtMs};
 }
 
-/** When the driver should reach the pickup (epoch ms), while that applies. */
-export function arriveByMs(booking: NoShowBooking): number | null {
-  if (!noShowApplies(booking)) return null;
-  return parseTime(booking.pickupDueAt);
-}
-
 /**
  * "10:47 AM" in the phone's time zone. Built by hand: toLocaleTimeString
  * output differs between Hermes on Android / iOS and Node (spacing, ICU).

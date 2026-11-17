@@ -1,6 +1,5 @@
 import {describe, expect, it} from "vitest";
 import {
-  arriveByMs,
   formatClockTime,
   NoShowBooking,
   noShowBarState,
@@ -60,14 +59,6 @@ describe("noShowBarState", () => {
       noShowBarState(booking({bookingType: {type: "pooling"}, noShowCancelAt: null}), NOW).kind,
     ).toBe("poolingWait");
     expect(noShowBarState(booking({noShowCancelAt: null}), NOW).kind).toBe("calculating");
-  });
-});
-
-describe("arriveByMs", () => {
-  it("is the due time while the timer applies", () => {
-    expect(arriveByMs(booking())).toBe(NOW - 10 * MIN);
-    expect(arriveByMs(booking({pickupArrivalVerifiedAt: iso(NOW)}))).toBeNull();
-    expect(arriveByMs(booking({pickupDueAt: null}))).toBeNull();
   });
 });
 
