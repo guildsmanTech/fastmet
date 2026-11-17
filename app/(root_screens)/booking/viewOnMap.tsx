@@ -276,6 +276,7 @@ export default function ViewOnMap() {
           isPooling={booking.bookingType?.type === "pooling"}
           isPriority={booking.isPriority === true}
           driverQueue={booking.driverQueue}
+          handoverPending={booking.handoverPending === true}
         />
       </View>
       <View className="absolute bottom-0 left-0 right-0">
@@ -300,9 +301,20 @@ export default function ViewOnMap() {
                 ? "Finding a replacement"
                 : booking.driverQueue?.waitingForPriority
                   ? "Finishing another delivery"
-                  : "On the way"}
+                  : booking.handoverPending
+                    ? "Collecting your package"
+                    : "On the way"}
             </Text>
           </View>
+
+          {booking.handoverPending && booking.status !== "need_continuance" && (
+            <View className="px-1 py-2">
+              <Text className="text-sm text-center text-gray-600">
+                Your new driver is meeting the previous driver to collect your
+                package.
+              </Text>
+            </View>
+          )}
 
           {booking.status !== "need_continuance" && driverQueueLabel && (
             <DriverWorkloadNotice label={driverQueueLabel} />

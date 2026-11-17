@@ -147,7 +147,14 @@ export function handleNotificationEntry(
   }
   // Waiting fee started / waived at a stop → the booking's live map (it
   // leaves on its own if the booking has ended since).
-  if (type === "waiting_fee_started" || type === "waiting_fee_waived") {
+  const mapBookingTypes = new Set([
+    "waiting_fee_started",
+    "waiting_fee_waived",
+    "booking_needs_continuance",
+    "driver_reassigned",
+    "continuance_handover_completed",
+  ]);
+  if (type && mapBookingTypes.has(type)) {
     const bookingId = data.bookingId as string | undefined;
     if (bookingId) {
       setTimeout(() => {

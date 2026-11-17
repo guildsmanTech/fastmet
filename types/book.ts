@@ -198,6 +198,8 @@ export type Booking = {
   requireSignature?: boolean;
   createdAt: string;
   status: string;
+  /** Replacement driver must collect cargo from the previous driver. */
+  handoverPending?: boolean;
   driverRating: number | null;
   acceptedAt?: string | null;
   activeAt?: string | null;

@@ -403,6 +403,12 @@ export const NotificationContent = ({
         "Your driver is on the way",
         "Track the delivery live from the Active tab.",
       );
+    case "continuance_handover_completed":
+      return notice(
+        "cube",
+        "Your new driver has your package",
+        "They're heading to the drop-off. Track live on the map.",
+      );
     case NOTIFICATION_TYPES.booking_cancelled_admin:
       return notice(
         "headset",

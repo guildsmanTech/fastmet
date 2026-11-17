@@ -79,6 +79,9 @@ const IS_DONE: Record<
     data.stage === "dropoff" ? isEnded(booking) : booking?.status !== "active",
   waiting_fee_waived: isEnded,
   driver_reassigned: isEnded,
+  // "Package collected": a final notice for this leg, kept until the
+  // booking ends.
+  continuance_handover_completed: isEnded,
   continuance_cancelled: isEnded,
   scheduled_auto_assigned: isEnded,
   // Auto accept gave an ASAP / pooling booking to a driver.

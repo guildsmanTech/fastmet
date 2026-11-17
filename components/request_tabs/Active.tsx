@@ -270,6 +270,17 @@ const ActiveCard = ({
             </View>
           )}
 
+          {booking.handoverPending && booking.status !== "need_continuance" && (
+            <View className="px-4 py-3 bg-sky-50 border-b border-sky-100">
+              <Text className="text-sm font-semibold text-sky-900">
+                New driver collecting your package
+              </Text>
+              <Text className="mt-1 text-xs leading-5 text-sky-800">
+                They&apos;re meeting the previous driver. Your price stays the same.
+              </Text>
+            </View>
+          )}
+
           {booking.status !== "need_continuance" && queueLabel && (
             <View className="px-4 pt-3">
               <DriverWorkloadNotice variant="pill" label={queueLabel} />

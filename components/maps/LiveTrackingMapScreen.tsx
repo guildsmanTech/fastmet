@@ -11,6 +11,12 @@ import {
 import {GOOGLE_MAPS_API_KEY, STATIC_IMAGES} from "@/utils/constants";
 import {formatDuration} from "@/utils/helpers/date";
 import {
+  liveTrackingEtaRefreshKey,
+  liveTrackingHeadline,
+  liveTrackingMode,
+  liveTrackingSubtext,
+} from "@/utils/helpers/liveTracking";
+import {
   bearingDegrees,
   distanceMeters,
   DrivingRoute,
@@ -54,6 +60,8 @@ type Props = {
   isPriority?: boolean;
   /** The rest of the driver's ASAP / scheduled work (other customers' stops stay private). */
   driverQueue?: DriverQueue | null;
+  /** Cargo is with the previous driver until the replacement collects it. */
+  handoverPending?: boolean;
 };
 
 type DriverPoint = {lat: number; lng: number; at: number};
@@ -126,17 +134,21 @@ export default function LiveTrackingMapScreen({
   isPooling = false,
   isPriority = false,
   driverQueue = null,
+  handoverPending = false,
 }: Props) {
   const insets = useSafeAreaInsets();
   // The driver also handles other customers' bookings: they may stop elsewhere
   // first (and must, when a priority booking comes first). The direct route is
   // then misleading and would keep triggering billed reroutes, so the server's
   // ETA to this booking's next stop is used instead.
-  const waitingForPriority =
-    !isPooling && !isPriority && driverQueue?.waitingForPriority === true;
-  const sharedDriver =
-    !isPooling && !isPriority && (driverQueue?.otherActiveCount ?? 0) > 0;
-  const indirect = isPooling || sharedDriver;
+  const trackingMode = liveTrackingMode({
+    status,
+    isPooling,
+    isPriority,
+    handoverPending,
+    driverQueue,
+  });
+  const {waitingForPriority, indirect} = trackingMode;
   const mapRef = useRef<MapView>(null);
   const socket = useSocket();
   const getLiveEtaCache = useAppStore((state) => state.getLiveEtaCache);
@@ -326,9 +338,7 @@ export default function LiveTrackingMapScreen({
 
   // Shared driver: the ETA depends on the driver's other work. Ask again when
   // that changes, and every few minutes while this screen is open.
-  const queueKey = sharedDriver
-    ? `${driverQueue?.otherActiveCount}:${waitingForPriority}`
-    : "";
+  const queueKey = liveTrackingEtaRefreshKey(trackingMode, driverQueue);
   useFocusEffect(
     useCallback(() => {
       if (!socket || !bookingId || !queueKey) return;
@@ -520,14 +530,8 @@ export default function LiveTrackingMapScreen({
     };
   }, [activeRoute, indirect, progress, serverETA, status]);
 
-  const headline =
-    status === "need_continuance"
-      ? "Finding a replacement driver"
-      : waitingForPriority
-        ? "Driver is finishing another delivery"
-        : status === "picked_up"
-          ? "On the way to drop-off"
-          : "Driver is heading to pickup";
+  const headline = liveTrackingHeadline(status, trackingMode);
+  const subtext = liveTrackingSubtext(status, trackingMode);
 
   const isStale = !!driverPoint && now - driverPoint.at > STALE_AFTER_MS;
   const waitingForDriver = !driverPoint && status !== "need_continuance";
@@ -645,16 +649,9 @@ export default function LiveTrackingMapScreen({
               Getting driver&apos;s location…
             </Text>
           ) : null}
-          {status !== "need_continuance" &&
-            (waitingForPriority ? (
-              <Text className="mt-1 text-xs text-gray-500">
-                They&apos;ll head to you right after their priority delivery.
-              </Text>
-            ) : indirect ? (
-              <Text className="mt-1 text-xs text-gray-500">
-                Your driver may make other stops first.
-              </Text>
-            ) : null)}
+          {subtext ? (
+            <Text className="mt-1 text-xs text-gray-500">{subtext}</Text>
+          ) : null}
           {(isStale || (!isLive && driverPoint)) && driverPoint && (
             <View className="flex-row gap-1 items-center mt-1">
               <Ionicons name="time-outline" size={13} color="#9CA3AF" />

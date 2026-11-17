@@ -33,6 +33,7 @@ const BOOKING_PROGRESS_EVENTS = [
   "driverAcceptedSchedule",
   "bookingNeedsContinuance",
   "bookingDriverReassigned",
+  "bookingHandoverCompleted",
   "continuance_cancelled",
   "bookingCompleted",
   "bookingCancelled",

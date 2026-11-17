@@ -712,6 +712,24 @@ export const bookingDriverReassigned = (socket: Socket) => {
   return () => socket.off("bookingDriverReassigned", handler);
 };
 
+export const bookingHandoverCompleted = (socket: Socket) => {
+  const handler = ({bookingId}: {bookingId: string}) => {
+    useDriverLocationStore.getState().clearDriverLocationCache(bookingId);
+    queryClient.invalidateQueries({queryKey: ["userBookings", "active"]});
+    queryClient.invalidateQueries({queryKey: ["userBooking", bookingId]});
+    Toast.show({
+      type: "success",
+      text1: "Your new driver has your package",
+      text2: "They're heading to the drop-off.",
+      position: "top",
+      topOffset: TOAST_TOP_OFFSET,
+      visibilityTime: 8000,
+    });
+  };
+  socket.on("bookingHandoverCompleted", handler);
+  return () => socket.off("bookingHandoverCompleted", handler);
+};
+
 /**
  * `pickupDueUpdated`: the server set (or cleared) when the driver should
  * reach the pickup and from when the customer may cancel as a driver no-show.
