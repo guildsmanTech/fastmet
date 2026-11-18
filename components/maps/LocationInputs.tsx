@@ -1,4 +1,4 @@
-import {checkPickupArea} from "@/api/serviceAreas";
+import {checkDropoffArea, checkPickupArea} from "@/api/serviceAreas";
 import {useShake} from "@/hooks/useShakeAnimation";
 import {useAppStore} from "@/store/useAppStore";
 import {formatLocation} from "@/utils/helpers/location";
@@ -80,19 +80,24 @@ export default function LocationInputs({
     }
     swappingRef.current = true;
     try {
-      // The drop-off becomes the pickup, so the server must allow it.
-      const check = await checkPickupArea(dropOff.coords);
-      if (!check.ok) {
+      // Each location takes the other's role, so the server checks both.
+      const [pickupCheck, dropoffCheck] = await Promise.all([
+        checkPickupArea(dropOff.coords),
+        checkDropoffArea(pickUp.coords),
+      ]);
+      if (!pickupCheck.ok) {
         showSwapError(
           "Cannot swap: the drop-off is outside our pickup service area.",
         );
         return;
       }
-      if (!swapLocations(check)) {
+      if (!dropoffCheck.ok) {
         showSwapError(
-          "Cannot swap: one location is outside the service area for its new role.",
+          "Cannot swap: the pickup can't be a drop-off (it must be reachable by road, no ferry).",
         );
+        return;
       }
+      swapLocations(pickupCheck);
     } catch {
       showSwapError("Couldn't check the locations. Please check your connection.");
     } finally {
