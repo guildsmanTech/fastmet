@@ -1,10 +1,6 @@
 import type {LocationDetails, RouteData, WaitingFeeTerms} from "@/types/book";
 import {SelectedVehicle, Service} from "@/types/vehicle";
-import {
-  addressMentionsAllowedPickupCity,
-  isDropOffAllowed,
-  isWithinAllowedPickupBounds,
-} from "@/utils/constants";
+import {isDropOffAllowed} from "@/utils/constants";
 import {deriveDefaultBookingType} from "@/utils/helpers/bookingType";
 import {StateCreator} from "zustand";
 import {BookingTypeSlice} from "./bookingTypeSlice";
@@ -57,7 +53,15 @@ export interface BookSlice {
   setDropOffContactName: (contactName: string) => void;
   setDropOffContactPhone: (contactPhone: string) => void;
   /** Swaps pickup/dropoff only if both pass service-area checks. Returns false if blocked. */
-  swapLocations: () => boolean;
+  /**
+   * Swap pickup and drop-off. The caller must first check the current drop-off
+   * with the server (checkPickupArea) and pass the result for the new pickup.
+   */
+  swapLocations: (newPickupCheck: {
+    cityCode: string;
+    city: string;
+    version: number;
+  }) => boolean;
   setBookingType: (payload: {type: Type; value: string}) => void;
   setSelectedVehicle: (vehicle: SelectedVehicle) => void;
   setQuoteLoading: () => void;
@@ -185,26 +189,30 @@ export const createBookSlice: StateCreator<
         : null,
     })),
 
-  swapLocations: () => {
+  swapLocations: (newPickupCheck) => {
     const {pickUp, dropOff} = get();
     if (!pickUp || !dropOff) return false;
 
-    // Current dropOff becomes the new pickup — must pass pickup gates
-    const newPickupInBounds = isWithinAllowedPickupBounds(
-      dropOff.coords.lat,
-      dropOff.coords.lng,
-    );
-    const newPickupCityOk =
-      addressMentionsAllowedPickupCity(dropOff.address) ||
-      addressMentionsAllowedPickupCity(dropOff.name);
-    // Current pickUp becomes the new dropoff — must pass dropoff gates
-    const newDropoffOk = isDropOffAllowed(pickUp.coords.lat, pickUp.coords.lng);
-
-    if (!newPickupInBounds || !newPickupCityOk || !newDropoffOk) {
+    // Current pickUp becomes the new dropoff — must pass dropoff gates.
+    // (The new pickup was already checked by the server via newPickupCheck.)
+    if (!isDropOffAllowed(pickUp.coords.lat, pickUp.coords.lng)) {
       return false;
     }
 
-    set({pickUp: dropOff, dropOff: pickUp});
+    // Pickup-check fields don't apply to a drop-off.
+    const newDropOff: NonNullable<LocationDetails> = {...pickUp};
+    delete newDropOff.cityCode;
+    delete newDropOff.cityName;
+    delete newDropOff.checkedVersion;
+    set({
+      pickUp: {
+        ...dropOff,
+        cityCode: newPickupCheck.cityCode,
+        cityName: newPickupCheck.city,
+        checkedVersion: newPickupCheck.version,
+      },
+      dropOff: newDropOff,
+    });
     return true;
   },
 

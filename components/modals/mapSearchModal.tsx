@@ -1,21 +1,18 @@
 import { fetchRoadPoint } from "@/api/pricing";
+import { checkPickupArea, PickupCheck } from "@/api/serviceAreas";
 import { iosToastTopOffset, toastConfig } from "@/config/toastConfig";
 import { useBookingSettings } from "@/hooks/useBookingSettings";
+import { useServiceAreas } from "@/hooks/useServiceAreas";
 import { useShake } from "@/hooks/useShakeAnimation";
 import { useAppStore } from "@/store/useAppStore";
 import { LocationDetails } from "@/types/book";
-import {
-  addressMentionsAllowedPickupCity,
-  GOOGLE_MAPS_API_KEY,
-  isAllowedPickupCity,
-  isDropOffAllowed,
-  isWithinAllowedPickupBounds,
-} from "@/utils/constants";
+import { GOOGLE_MAPS_API_KEY, isDropOffAllowed } from "@/utils/constants";
 import {
   formatLocation,
   formatMeters,
   getFastCurrentPosition,
 } from "@/utils/helpers/location";
+import { invalidateServiceAreas } from "@/utils/helpers/pickupArea";
 import { getArray, pushToArray } from "@/utils/helpers/recentPlaceStorage";
 import { fetchWithTimeout } from "@/utils/helpers/network";
 import * as Contacts from "expo-contacts";
@@ -52,11 +49,12 @@ type SearchModalProps = {
 
 type Step = "search" | "map";
 type Coords = { lat: number; lng: number };
+type AllowedPickup = Extract<PickupCheck, { ok: true }>;
 
 const THEME_COLOR = "#FFA840";
 
-export const PICKUP_AREA_ERROR =
-  "We don't service this location yet. Check our list of covered cities.";
+const PICKUP_CHECK_FAILED =
+  "Couldn't check this location. Please check your connection and try again.";
 
 const DROPOFF_AREA_ERROR =
   "Drop-off location must be reachable by road (no ferry required).";
@@ -82,15 +80,16 @@ function metersBetween(a: Coords, b: Coords) {
   );
 }
 
+/**
+ * Local checks only (drop-off road reachability, same spot). The pickup
+ * service area is always checked by the server — see checkPickup below.
+ */
 function validateCoords(
   type: SearchType,
   lat: number,
   lng: number,
   other: LocationDetails | null,
 ): string | null {
-  if (type === "pickup" && !isWithinAllowedPickupBounds(lat, lng)) {
-    return PICKUP_AREA_ERROR;
-  }
   if (type === "dropoff" && !isDropOffAllowed(lat, lng)) {
     return DROPOFF_AREA_ERROR;
   }
@@ -121,37 +120,10 @@ function showValidationError(message: string) {
   }
 }
 
-function extractCityFromPlaceComponents(
-  components:
-    { longText?: string; long_name?: string; types?: string[] }[] | undefined,
-): string | null {
-  if (!components?.length) return null;
-  const locality = components.find((c) => c.types?.includes("locality"));
-  if (locality) return locality.longText || locality.long_name || null;
-  const admin2 = components.find((c) =>
-    c.types?.includes("administrative_area_level_2"),
-  );
-  if (admin2) return admin2.longText || admin2.long_name || null;
-  return null;
-}
-
-function extractCityFromGeocodeComponents(
-  components: { long_name?: string; types?: string[] }[] | undefined,
-): string | null {
-  if (!components?.length) return null;
-  const locality = components.find((c) => c.types?.includes("locality"));
-  if (locality?.long_name) return locality.long_name;
-  const admin2 = components.find((c) =>
-    c.types?.includes("administrative_area_level_2"),
-  );
-  if (admin2?.long_name) return admin2.long_name;
-  return null;
-}
-
 async function reverseGeocode(
   lat: number,
   lng: number,
-): Promise<{ name: string; address: string; city: string | null } | null> {
+): Promise<{ name: string; address: string } | null> {
   try {
     const response = await fetchWithTimeout(
       `https://maps.googleapis.com/maps/api/geocode/json?latlng=${lat},${lng}&key=${GOOGLE_MAPS_API_KEY}`,
@@ -162,7 +134,6 @@ async function reverseGeocode(
       return {
         name: result.address_components?.[0]?.long_name || "Dropped pin",
         address: result.formatted_address || "Unknown address",
-        city: extractCityFromGeocodeComponents(result.address_components),
       };
     }
     return null;
@@ -180,6 +151,15 @@ function cleanPhoneInput(value: string) {
   return cleaned.slice(0, 10);
 }
 
+/** Pickup fields from the server check, kept on the saved location. */
+function pickupFields(check: AllowedPickup) {
+  return {
+    cityCode: check.cityCode,
+    cityName: check.city,
+    checkedVersion: check.version,
+  };
+}
+
 const RECENT_PLACE_KEY = "recent_places";
 
 const SearchModal: React.FC<SearchModalProps> = ({ visible, onClose, type }) => {
@@ -188,6 +168,8 @@ const SearchModal: React.FC<SearchModalProps> = ({ visible, onClose, type }) => 
   const insets = useSafeAreaInsets();
   // Road point farther than this from the pin = not reachable by vehicle (admin setting).
   const { offRoadThresholdMeters } = useBookingSettings();
+  const { data: serviceAreas } = useServiceAreas();
+  const listVersion = serviceAreas?.version;
 
   const setPickUp =useAppStore((state) => state.setPickUp);
   const setPickUpAdditionalDetails = useAppStore(
@@ -217,6 +199,7 @@ const SearchModal: React.FC<SearchModalProps> = ({ visible, onClose, type }) => 
   const { shake, animatedStyle } = useShake();
   const [additionalDetails, setAdditionalDetails] = useState("");
   const [loading, setLoading] = useState(false);
+  const [checkingPickup, setCheckingPickup] = useState(false);
 
   const [contactName, setContactName] = useState("");
   const [contactPhone, setContactPhone] = useState("");
@@ -259,9 +242,22 @@ const SearchModal: React.FC<SearchModalProps> = ({ visible, onClose, type }) => 
   const [roadCheck, setRoadCheck] = useState<RoadCheck | null>(null);
   const roadAbortRef = useRef<AbortController | null>(null);
 
+  // Last server pickup check (reused while the pin stays put).
+  const pickupCheckRef = useRef<{ pin: Coords; result: PickupCheck } | null>(
+    null,
+  );
+  const pickupAbortRef = useRef<AbortController | null>(null);
+  // One pickup selection at a time (a slow check + a second tap).
+  const selectingRef = useRef(false);
+
   const cancelRoadCheck = () => {
     roadAbortRef.current?.abort();
     roadAbortRef.current = null;
+  };
+
+  const cancelPickupCheck = () => {
+    pickupAbortRef.current?.abort();
+    pickupAbortRef.current = null;
   };
 
   /** Resolves null on failure/timeout — informational, never blocks confirm. */
@@ -277,6 +273,71 @@ const SearchModal: React.FC<SearchModalProps> = ({ visible, onClose, type }) => 
     } finally {
       clearTimeout(timer);
       if (roadAbortRef.current === controller) roadAbortRef.current = null;
+    }
+  };
+
+  /** Last result for (about) this pin, if still current. */
+  const cachedPickupCheck = (pin: Coords): PickupCheck | null => {
+    const last = pickupCheckRef.current;
+    if (!last) return null;
+    if (metersBetween(last.pin, pin) >= ROAD_RECHECK_MIN_MOVE_M) return null;
+    if (listVersion !== undefined && last.result.version !== listVersion) {
+      return null;
+    }
+    return last.result;
+  };
+
+  /**
+   * The server's pickup check — the same one quotes and bookings use. Null
+   * when it couldn't run (offline / cancelled); the message is shown here.
+   */
+  const fetchPickupCheck = async (
+    pin: Coords,
+    signal?: AbortSignal,
+  ): Promise<PickupCheck | null> => {
+    try {
+      const result = await checkPickupArea(pin, signal);
+      pickupCheckRef.current = { pin, result };
+      // The list changed on the server: refresh it (coverage list, guard).
+      if (listVersion !== undefined && result.version !== listVersion) {
+        invalidateServiceAreas();
+      }
+      return result;
+    } catch {
+      if (!signal?.aborted) showValidationError(PICKUP_CHECK_FAILED);
+      return null;
+    }
+  };
+
+  /** Pickup gate for every entry path. Shows the error when not allowed. */
+  const ensurePickupAllowed = async (
+    pin: Coords,
+  ): Promise<AllowedPickup | null> => {
+    const result = cachedPickupCheck(pin) ?? (await fetchPickupCheck(pin));
+    if (!result) return null;
+    if (!result.ok) {
+      showValidationError(result.message);
+      shake();
+      return null;
+    }
+    return result;
+  };
+
+  /**
+   * Runs one pickup selection at a time, with the "checking" indicator.
+   * Resolves undefined when another selection is already running.
+   */
+  const withPickupCheck = async <T,>(
+    run: () => Promise<T>,
+  ): Promise<T | undefined> => {
+    if (selectingRef.current) return undefined;
+    selectingRef.current = true;
+    setCheckingPickup(true);
+    try {
+      return await run();
+    } finally {
+      selectingRef.current = false;
+      setCheckingPickup(false);
     }
   };
 
@@ -297,7 +358,9 @@ const SearchModal: React.FC<SearchModalProps> = ({ visible, onClose, type }) => 
         dragValidateTimerRef.current = null;
       }
       cancelRoadCheck();
+      cancelPickupCheck();
       setRoadCheck(null);
+      pickupCheckRef.current = null;
     }
   }, [visible, haveValue?.additionalDetails, haveValue]);
 
@@ -306,6 +369,7 @@ const SearchModal: React.FC<SearchModalProps> = ({ visible, onClose, type }) => 
       if (dragValidateTimerRef.current)
         clearTimeout(dragValidateTimerRef.current);
       cancelRoadCheck();
+      cancelPickupCheck();
     };
   }, []);
 
@@ -384,31 +448,24 @@ const SearchModal: React.FC<SearchModalProps> = ({ visible, onClose, type }) => 
     });
   };
 
-  const handleOnPlaceSelect = async (place: Place) => {
-    const loc = place.details?.location;
-    if (!loc) return;
+  /** Shared by search, recent and home: area check, then the map step. */
+  const selectPlace = (coords: Coords, name: string, address: string) =>
+    withPickupCheck(async () => {
+      if (type === "pickup" && !(await ensurePickupAllowed(coords))) return;
 
-    if (type === "pickup") {
-      const city = extractCityFromPlaceComponents(
-        place.details?.addressComponents,
-      );
-      const address = place.details?.formattedAddress || "";
-      const allowed =
-        isAllowedPickupCity(city) || addressMentionsAllowedPickupCity(address);
-      if (!allowed) {
-        showValidationError(PICKUP_AREA_ERROR);
+      if (type === "dropoff" && !isDropOffAllowed(coords.lat, coords.lng)) {
+        showValidationError(DROPOFF_AREA_ERROR);
         shake();
         return;
       }
-    }
 
-    if (type === "dropoff" && !isDropOffAllowed(loc.latitude, loc.longitude)) {
-      showValidationError(DROPOFF_AREA_ERROR);
-      shake();
-      return;
-    }
+      goToMapStep(coords, name, address);
+    });
 
-    goToMapStep(
+  const handleOnPlaceSelect = async (place: Place) => {
+    const loc = place.details?.location;
+    if (!loc) return;
+    await selectPlace(
       { lat: loc.latitude, lng: loc.longitude },
       place.details?.displayName?.text || "Unknown location",
       place.details?.formattedAddress || "Unknown address",
@@ -417,27 +474,7 @@ const SearchModal: React.FC<SearchModalProps> = ({ visible, onClose, type }) => 
 
   const handleRecentPlacePress = async (place: LocationDetails) => {
     if (!place) return;
-
-    if (
-      type === "pickup" &&
-      !addressMentionsAllowedPickupCity(place.address) &&
-      !addressMentionsAllowedPickupCity(place.name)
-    ) {
-      showValidationError(PICKUP_AREA_ERROR);
-      shake();
-      return;
-    }
-
-    if (
-      type === "dropoff" &&
-      !isDropOffAllowed(place.coords.lat, place.coords.lng)
-    ) {
-      showValidationError(DROPOFF_AREA_ERROR);
-      shake();
-      return;
-    }
-
-    goToMapStep(place.coords, place.name, place.address);
+    await selectPlace(place.coords, place.name, place.address);
   };
 
   const handleCurrentLocation = async () => {
@@ -471,17 +508,15 @@ const SearchModal: React.FC<SearchModalProps> = ({ visible, onClose, type }) => 
 
       const location = await getFastCurrentPosition();
       const { latitude, longitude } = location.coords;
-      const geocoded = await reverseGeocode(latitude, longitude);
+      const coords = { lat: latitude, lng: longitude };
 
-      if (type === "pickup") {
-        const allowed =
-          isAllowedPickupCity(geocoded?.city) ||
-          addressMentionsAllowedPickupCity(geocoded?.address);
-        if (!allowed) {
-          showValidationError(PICKUP_AREA_ERROR);
-          return;
-        }
-      }
+      const [geocoded, allowed] = await Promise.all([
+        reverseGeocode(latitude, longitude),
+        type === "pickup"
+          ? ensurePickupAllowed(coords)
+          : Promise.resolve(null),
+      ]);
+      if (type === "pickup" && !allowed) return;
 
       if (type === "dropoff" && !isDropOffAllowed(latitude, longitude)) {
         showValidationError(DROPOFF_AREA_ERROR);
@@ -489,7 +524,7 @@ const SearchModal: React.FC<SearchModalProps> = ({ visible, onClose, type }) => 
       }
 
       goToMapStep(
-        { lat: latitude, lng: longitude },
+        coords,
         geocoded?.name || "Current Location",
         geocoded?.address || "Current Location",
       );
@@ -501,29 +536,9 @@ const SearchModal: React.FC<SearchModalProps> = ({ visible, onClose, type }) => 
     }
   };
 
-  const handleHomePress = () => {
+  const handleHomePress = async () => {
     if (!homeAddress) return;
-
-    if (
-      type === "pickup" &&
-      !addressMentionsAllowedPickupCity(homeAddress.fullAddress) &&
-      !addressMentionsAllowedPickupCity(homeAddress.name)
-    ) {
-      showValidationError(PICKUP_AREA_ERROR);
-      shake();
-      return;
-    }
-
-    if (
-      type === "dropoff" &&
-      !isDropOffAllowed(homeAddress.coords.lat, homeAddress.coords.lng)
-    ) {
-      showValidationError(DROPOFF_AREA_ERROR);
-      shake();
-      return;
-    }
-
-    goToMapStep(
+    await selectPlace(
       { lat: homeAddress.coords.lat, lng: homeAddress.coords.lng },
       homeAddress.name,
       homeAddress.fullAddress,
@@ -543,6 +558,7 @@ const SearchModal: React.FC<SearchModalProps> = ({ visible, onClose, type }) => 
 
     if (dragValidateTimerRef.current)
       clearTimeout(dragValidateTimerRef.current);
+    cancelPickupCheck();
 
     dragValidateTimerRef.current = setTimeout(() => {
       dragValidateTimerRef.current = null;
@@ -550,7 +566,21 @@ const SearchModal: React.FC<SearchModalProps> = ({ visible, onClose, type }) => 
       if (error) {
         showValidationError(error);
         shake();
+        return;
       }
+      if (type !== "pickup") return;
+
+      // Early feedback while dragging; "Confirm pin" re-uses this result.
+      const pin = { lat: latitude, lng: longitude };
+      const controller = new AbortController();
+      pickupAbortRef.current = controller;
+      void fetchPickupCheck(pin, controller.signal).then((result) => {
+        if (pickupAbortRef.current === controller) pickupAbortRef.current = null;
+        if (result && !result.ok) {
+          showValidationError(result.message);
+          shake();
+        }
+      });
     }, MAP_DRAG_VALIDATE_DELAY_MS);
   };
 
@@ -582,7 +612,6 @@ const SearchModal: React.FC<SearchModalProps> = ({ visible, onClose, type }) => 
     const pin = markerCoord;
     let finalName = mapName;
     let finalAddress = mapAddress;
-    let finalCity: string | null = null;
 
     // Same spot as the last check → reuse it (no new lookup).
     const previous =
@@ -590,30 +619,30 @@ const SearchModal: React.FC<SearchModalProps> = ({ visible, onClose, type }) => 
         ? roadCheck
         : null;
 
-    // Address + road lookups run in parallel, so confirm is no slower.
+    // Address, road and pickup-area lookups run in parallel.
     setResolvingAddress(true);
-    const [geocoded, road] = await Promise.all([
+    const [geocoded, road, pickupCheck] = await Promise.all([
       pinMoved ? reverseGeocode(pin.lat, pin.lng) : Promise.resolve(null),
       previous ? Promise.resolve(previous.road) : lookupRoadPoint(pin),
+      type === "pickup"
+        ? (cachedPickupCheck(pin) ?? fetchPickupCheck(pin))
+        : Promise.resolve(null),
     ]);
     setResolvingAddress(false);
+
+    if (type === "pickup") {
+      if (!pickupCheck) return; // couldn't check; message already shown
+      if (!pickupCheck.ok) {
+        showValidationError(pickupCheck.message);
+        shake();
+        return;
+      }
+    }
 
     if (pinMoved) {
       finalName = geocoded?.name || "Dropped pin";
       finalAddress =
         geocoded?.address || `${pin.lat.toFixed(6)}, ${pin.lng.toFixed(6)}`;
-      finalCity = geocoded?.city ?? null;
-
-      if (type === "pickup") {
-        const allowed =
-          isAllowedPickupCity(finalCity) ||
-          addressMentionsAllowedPickupCity(finalAddress);
-        if (!allowed) {
-          showValidationError(PICKUP_AREA_ERROR);
-          shake();
-          return;
-        }
-      }
 
       if (type === "dropoff" && !isDropOffAllowed(pin.lat, pin.lng)) {
         showValidationError(DROPOFF_AREA_ERROR);
@@ -622,10 +651,11 @@ const SearchModal: React.FC<SearchModalProps> = ({ visible, onClose, type }) => 
       }
     }
 
-    const newLoc = {
+    const newLoc: NonNullable<LocationDetails> = {
       name: finalName,
       address: finalAddress,
       coords: pin,
+      ...(pickupCheck?.ok ? pickupFields(pickupCheck) : {}),
     };
     const finishConfirm = () => {
       setConfirmedLocation(newLoc);
@@ -667,19 +697,30 @@ const SearchModal: React.FC<SearchModalProps> = ({ visible, onClose, type }) => 
       return;
     }
 
+    let location = confirmedLocation;
     if (type === "pickup") {
-      setPickUp(confirmedLocation);
+      // Re-check if the service areas changed since this pin was checked.
+      const stale =
+        location.checkedVersion === undefined ||
+        (listVersion !== undefined && location.checkedVersion !== listVersion);
+      if (stale) {
+        const coords = location.coords;
+        const allowed = await withPickupCheck(() => ensurePickupAllowed(coords));
+        if (!allowed) return;
+        location = { ...location, ...pickupFields(allowed) };
+      }
+      setPickUp(location);
       setPickUpAdditionalDetails(additionalDetails);
       setPickUpContactName(contactName);
       setPickUpContactPhone(contactPhone);
     } else {
-      setDropOff(confirmedLocation);
+      setDropOff(location);
       setDropOffAdditionalDetails(additionalDetails);
       setDropOffContactName(contactName);
       setDropOffContactPhone(contactPhone);
     }
 
-    await pushToArray(RECENT_PLACE_KEY, confirmedLocation);
+    await pushToArray(RECENT_PLACE_KEY, location);
     onClose();
   };
 
@@ -742,6 +783,7 @@ const SearchModal: React.FC<SearchModalProps> = ({ visible, onClose, type }) => 
               phoneError={phoneError}
               cleanPhoneInput={cleanPhoneInput}
               loading={loading}
+              checkingLocation={checkingPickup}
               onCurrentLocation={handleCurrentLocation}
               homeAddress={homeAddress}
               onHomePress={handleHomePress}

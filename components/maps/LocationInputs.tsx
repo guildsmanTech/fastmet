@@ -1,3 +1,4 @@
+import {checkPickupArea} from "@/api/serviceAreas";
 import {useShake} from "@/hooks/useShakeAnimation";
 import {useAppStore} from "@/store/useAppStore";
 import {formatLocation} from "@/utils/helpers/location";
@@ -62,23 +63,40 @@ export default function LocationInputs({
     onOpenSearch(type);
   };
 
-  const handleSwap = () => {
-    if (animationLockRef.current || !pickUp || !dropOff) return;
+  const swappingRef = useRef(false);
 
-    const success = swapLocations();
-    if (!success) {
-      shake();
-      const message =
-        "Cannot swap: one location is outside the service area for its new role.";
-      if (Platform.OS === "android") {
-        ToastAndroid.showWithGravity(
-          message,
-          ToastAndroid.LONG,
-          ToastAndroid.TOP,
+  const showSwapError = (message: string) => {
+    shake();
+    if (Platform.OS === "android") {
+      ToastAndroid.showWithGravity(message, ToastAndroid.LONG, ToastAndroid.TOP);
+    } else {
+      Alert.alert("Swap Not Allowed", message);
+    }
+  };
+
+  const handleSwap = async () => {
+    if (animationLockRef.current || swappingRef.current || !pickUp || !dropOff) {
+      return;
+    }
+    swappingRef.current = true;
+    try {
+      // The drop-off becomes the pickup, so the server must allow it.
+      const check = await checkPickupArea(dropOff.coords);
+      if (!check.ok) {
+        showSwapError(
+          "Cannot swap: the drop-off is outside our pickup service area.",
         );
-      } else {
-        Alert.alert("Swap Not Allowed", message);
+        return;
       }
+      if (!swapLocations(check)) {
+        showSwapError(
+          "Cannot swap: one location is outside the service area for its new role.",
+        );
+      }
+    } catch {
+      showSwapError("Couldn't check the locations. Please check your connection.");
+    } finally {
+      swappingRef.current = false;
     }
   };
 

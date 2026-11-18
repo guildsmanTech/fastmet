@@ -10,11 +10,16 @@ import {useAuth} from "@/hooks/useAuth";
 import {queryClient} from "@/lib/queryClient";
 import {useAppStore} from "@/store/useAppStore";
 import {
+  handlePickupNoLongerServiced,
+  isPickupAreaError,
+} from "@/utils/helpers/pickupArea";
+import {
   buildQuoteBody,
   QUOTE_EXPIRY_MARGIN_MS,
   quoteKeyOf,
 } from "@/utils/helpers/quote";
 import {keepPreviousData, useQuery} from "@tanstack/react-query";
+import {usePathname} from "expo-router";
 import {useEffect, useMemo, useState} from "react";
 
 export const BOOKING_QUOTE_KEY = "bookingQuote";
@@ -102,6 +107,7 @@ export function useBookingQuote() {
   const setQuoteReady = useAppStore((s) => s.setQuoteReady);
   const setQuoteError = useAppStore((s) => s.setQuoteError);
   const resetQuote = useAppStore((s) => s.resetQuote);
+  const pathname = usePathname();
 
   const key = useMemo(() => {
     const body = buildQuoteBody({
@@ -163,6 +169,14 @@ export function useBookingQuote() {
       });
     } else if (settled && isError) {
       setQuoteError(getPricingErrorMessage(error));
+      // Pickup outside the service area (e.g. its city was just switched
+      // off): clear it and ask for another, same as the selected-pickup guard.
+      if (isPickupAreaError(error)) {
+        handlePickupNoLongerServiced({
+          message: getPricingErrorMessage(error),
+          leaveBookingFlow: pathname.startsWith("/booking/"),
+        });
+      }
     } else {
       setQuoteLoading();
     }
@@ -178,6 +192,7 @@ export function useBookingQuote() {
     setQuoteError,
     setQuoteLoading,
     resetQuote,
+    pathname,
   ]);
 
   return query;

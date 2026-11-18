@@ -40,6 +40,8 @@ type SearchStepViewProps = {
   phoneError: boolean;
   cleanPhoneInput: (value: string) => string;
   loading: boolean;
+  /** Server is checking whether the picked place is in the service area. */
+  checkingLocation?: boolean;
   onCurrentLocation: () => void;
   homeAddress: UserAddress | null;
   onHomePress: () => void;
@@ -72,6 +74,7 @@ const SearchStepView: React.FC<SearchStepViewProps> = ({
   phoneError,
   cleanPhoneInput,
   loading,
+  checkingLocation = false,
   onCurrentLocation,
   homeAddress,
   onHomePress,
@@ -156,6 +159,15 @@ const SearchStepView: React.FC<SearchStepViewProps> = ({
         </View>
       </View>
 
+      {checkingLocation && (
+        <View className="flex-row items-center px-6 py-2">
+          <ActivityIndicator size="small" color={themeColor} />
+          <Text className="ml-2 text-sm text-gray-500">
+            Checking location...
+          </Text>
+        </View>
+      )}
+
       <ScrollView className="flex-1" keyboardShouldPersistTaps="handled">
         <ContactInfoCard
           contactLabel={contactLabel}
@@ -230,7 +242,7 @@ const SearchStepView: React.FC<SearchStepViewProps> = ({
         <Pressable
           className="items-center justify-center p-3.5 rounded-lg bg-lightPrimary active:bg-darkPrimary disabled:opacity-40"
           onPress={onFinalConfirm}
-          disabled={!confirmedLocation || !isContactValid}
+          disabled={!confirmedLocation || !isContactValid || checkingLocation}
         >
           <Text className="text-lg font-bold text-white">Confirm</Text>
         </Pressable>

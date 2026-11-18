@@ -1,3 +1,4 @@
+import {PICKUP_AREA_CODE} from "@/api/serviceAreas";
 import AutoAcceptToggle from "@/components/AutoAcceptToggle";
 import DarkStatusBar from "@/components/DarkStatusBar";
 import ScanDriverQrModal from "@/components/qr/ScanDriverQrModal";
@@ -14,6 +15,7 @@ import {IssuedReward} from "@/types/voucher";
 import {STATIC_IMAGES} from "@/utils/constants";
 import {generateBookingRef} from "@/utils/helpers/booking";
 import {getBookingOptionName} from "@/utils/helpers/bookingType";
+import {handlePickupNoLongerServiced} from "@/utils/helpers/pickupArea";
 import {isQuoteRedeemable} from "@/utils/helpers/quote";
 import {uploadBookingImages} from "@/utils/helpers/imagePicker";
 import {withNetworkRetry} from "@/utils/helpers/network";
@@ -578,6 +580,17 @@ export default function PaymentMethod() {
               visibilityTime: 4000,
             });
           });
+        return;
+      }
+
+      // Pickup no longer serviced (e.g. its city was switched off after the
+      // quote): clear it and send the client back to pick another location.
+      if (data.code === PICKUP_AREA_CODE) {
+        clearCachedQuotes();
+        handlePickupNoLongerServiced({
+          message: data.message,
+          leaveBookingFlow: true,
+        });
         return;
       }
 

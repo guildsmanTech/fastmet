@@ -6,7 +6,12 @@ export type LocationDetails = {
   name: string;
   address: string;
   coords: {lat: number; lng: number};
-  placeId?: string;
+  /** Pickup only, from the server check: PSGC code of the service city. */
+  cityCode?: string;
+  /** Pickup only: city name from the server check (for messages). */
+  cityName?: string;
+  /** Pickup only: service-area version the check ran against. */
+  checkedVersion?: number;
   additionalDetails?: string;
   contactName?: string;
   contactPhone?: string;

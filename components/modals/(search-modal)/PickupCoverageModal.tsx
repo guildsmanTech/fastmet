@@ -1,7 +1,14 @@
-import {PICKUP_SERVICE_AREAS} from "@/utils/constants";
+import {useServiceAreas} from "@/hooks/useServiceAreas";
 import {Ionicons} from "@expo/vector-icons";
 import React from "react";
-import {Modal, Pressable, ScrollView, Text, View} from "react-native";
+import {
+  ActivityIndicator,
+  Modal,
+  Pressable,
+  ScrollView,
+  Text,
+  View,
+} from "react-native";
 import {useSafeAreaInsets} from "react-native-safe-area-context";
 
 type PickupCoverageModalProps = {
@@ -14,6 +21,15 @@ const PickupCoverageModal: React.FC<PickupCoverageModalProps> = ({
   onClose,
 }) => {
   const insets = useSafeAreaInsets();
+  const {data, isPending, isError, refetch} = useServiceAreas();
+
+  // Only cities that take pickups now; regions with none are hidden.
+  const regions = (data?.regions ?? [])
+    .map((region) => ({
+      ...region,
+      cities: region.cities.filter((city) => city.enabled),
+    }))
+    .filter((region) => region.cities.length > 0);
 
   return (
     <Modal
@@ -44,29 +60,48 @@ const PickupCoverageModal: React.FC<PickupCoverageModalProps> = ({
           <Text className="text-lg font-semibold">Supported pickup areas</Text>
         </View>
 
-        <ScrollView className="flex-1 px-4">
-          {Object.entries(PICKUP_SERVICE_AREAS).map(([region, cities]) => (
-            <View key={region} className="mb-5">
-              <Text className="mb-2 text-xs font-semibold tracking-wider text-gray-500 uppercase">
-                {region}
-              </Text>
-              {cities.map((city) => (
-                <View
-                  key={city}
-                  className="flex-row items-center py-2 border-b border-gray-100"
-                >
-                  <Ionicons
-                    name="location-outline"
-                    size={16}
-                    color="#6B7280"
-                    style={{marginRight: 8}}
-                  />
-                  <Text className="text-base text-gray-800">{city}</Text>
-                </View>
-              ))}
-            </View>
-          ))}
-        </ScrollView>
+        {isPending ? (
+          <View className="items-center justify-center flex-1">
+            <ActivityIndicator size="large" color="#FFA840" />
+          </View>
+        ) : isError && regions.length === 0 ? (
+          <View className="items-center justify-center flex-1 px-8">
+            <Text className="mb-4 text-base text-center text-gray-600">
+              We couldn&apos;t load the covered cities. Please check your
+              connection.
+            </Text>
+            <Pressable
+              onPress={() => refetch()}
+              className="px-5 py-2.5 rounded-lg bg-lightPrimary active:bg-darkPrimary"
+            >
+              <Text className="font-semibold text-white">Try again</Text>
+            </Pressable>
+          </View>
+        ) : (
+          <ScrollView className="flex-1 px-4">
+            {regions.map((region) => (
+              <View key={region.id} className="mb-5">
+                <Text className="mb-2 text-xs font-semibold tracking-wider text-gray-500 uppercase">
+                  {region.name}
+                </Text>
+                {region.cities.map((city) => (
+                  <View
+                    key={city.code}
+                    className="flex-row items-center py-2 border-b border-gray-100"
+                  >
+                    <Ionicons
+                      name="location-outline"
+                      size={16}
+                      color="#6B7280"
+                      style={{marginRight: 8}}
+                    />
+                    <Text className="text-base text-gray-800">{city.label}</Text>
+                  </View>
+                ))}
+              </View>
+            ))}
+          </ScrollView>
+        )}
       </View>
     </Modal>
   );

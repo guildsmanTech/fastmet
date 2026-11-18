@@ -1,4 +1,5 @@
 import {BookingSettingsBootstrap} from "@/hooks/useBookingSettings";
+import {ServiceAreasBootstrap} from "@/hooks/useServiceAreas";
 import {queryClient} from "@/lib/queryClient";
 import {
   Montserrat_400Regular,
@@ -156,6 +157,7 @@ export default Sentry.wrap(function RootLayout() {
       <SafeAreaProvider>
         <QueryClientProvider client={queryClient}>
           <BookingSettingsBootstrap />
+          <ServiceAreasBootstrap />
           <SocketProvider>
             <AuthMetaSync />
             <Stack screenOptions={{headerShown: false}}>

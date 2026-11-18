@@ -42,6 +42,7 @@ import {
   driverAssignedRefresh,
 } from "../handlers/booking";
 import {forceLogout} from "../handlers/account";
+import {serviceAreasUpdated} from "../handlers/serviceAreas";
 import {receiveMessage} from "../handlers/chat";
 import {
   notificationCreated,
@@ -213,6 +214,7 @@ export default function SocketProvider({
     const cleanupTipUpdated = tipUpdated(socket);
     const cleanupAutoAcceptUpdated = autoAcceptUpdated(socket);
     const cleanupDriverAssignedRefresh = driverAssignedRefresh(socket);
+    const cleanupServiceAreasUpdated = serviceAreasUpdated(socket);
 
     return () => {
       disposed = true;
@@ -244,6 +246,7 @@ export default function SocketProvider({
       cleanupTipUpdated();
       cleanupAutoAcceptUpdated();
       cleanupDriverAssignedRefresh();
+      cleanupServiceAreasUpdated();
       socket.disconnect();
     };
   }, [socket, token, updateBlocked]);
