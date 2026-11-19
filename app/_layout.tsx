@@ -75,7 +75,12 @@ export default Sentry.wrap(function RootLayout() {
         `${process.env.EXPO_PUBLIC_BASE_URL}/api/app-config/pre-registration`,
       );
       const data = await res.json();
-      setPreRegActive(data?.isClientPreReg === true);
+      // iOS has its own flag; Android keeps isClientPreReg.
+      setPreRegActive(
+        (Platform.OS === "ios"
+          ? data?.isClientPreRegIos
+          : data?.isClientPreReg) === true,
+      );
       setPreRegStatus("loaded");
     } catch {
       setPreRegStatus("error");
