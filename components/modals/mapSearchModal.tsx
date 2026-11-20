@@ -66,6 +66,12 @@ const SAME_LOCATION_ERROR =
 
 const SAME_LOCATION_THRESHOLD_M = 5;
 const MAP_DRAG_VALIDATE_DELAY_MS = 400;
+/**
+ * The map center must move at least this far from the place the pin step
+ * opened on before it counts as a moved pin (new address lookup on confirm).
+ * A zoom alone, such as the animateToRegion right after opening, stays put.
+ */
+const PIN_MOVED_MIN_M = 5;
 
 /** Re-confirming within this distance reuses the last road-point result (no new lookup). */
 const ROAD_RECHECK_MIN_MOVE_M = 10;
@@ -232,6 +238,8 @@ const SearchModal: React.FC<SearchModalProps> = ({ visible, onClose, type }) => 
   const [resolvingAddress, setResolvingAddress] = useState(false);
   const mapRef = useRef<MapView>(null);
   const isInitialRegion = useRef(true);
+  // The spot mapName / mapAddress describe (where the pin step opened).
+  const addressPinRef = useRef<Coords | null>(null);
   const dragValidateTimerRef = useRef<ReturnType<typeof setTimeout> | null>(
     null,
   );
@@ -463,6 +471,7 @@ const SearchModal: React.FC<SearchModalProps> = ({ visible, onClose, type }) => 
     }
 
     isInitialRegion.current = true;
+    addressPinRef.current = coords;
     setPinMoved(false);
     setMarkerCoord(coords);
     setMapName(name);
@@ -580,12 +589,25 @@ const SearchModal: React.FC<SearchModalProps> = ({ visible, onClose, type }) => 
       return;
     }
 
-    setMarkerCoord({ lat: latitude, lng: longitude });
-    setPinMoved(true);
-
     if (dragValidateTimerRef.current)
       clearTimeout(dragValidateTimerRef.current);
+    dragValidateTimerRef.current = null;
     cancelAreaCheck();
+
+    // Zoom or tiny drift: still the opened place. Keep its exact coords and
+    // address (already area-checked), so confirm needs no new lookup.
+    const opened = addressPinRef.current;
+    if (
+      opened &&
+      metersBetween(opened, { lat: latitude, lng: longitude }) < PIN_MOVED_MIN_M
+    ) {
+      setMarkerCoord(opened);
+      setPinMoved(false);
+      return;
+    }
+
+    setMarkerCoord({ lat: latitude, lng: longitude });
+    setPinMoved(true);
 
     dragValidateTimerRef.current = setTimeout(() => {
       dragValidateTimerRef.current = null;
