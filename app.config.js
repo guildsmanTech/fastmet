@@ -41,7 +41,7 @@ export default {
         NSLocationAlwaysUsageDescription: LOCATION_PERMISSION_TEXT,
         NSLocationAlwaysAndWhenInUseUsageDescription: LOCATION_PERMISSION_TEXT,
         NSPhotoLibraryUsageDescription:
-          "We need access to your photos to upload pictures.",
+          "FastMet lets you choose photos for your profile picture, your package details, chat messages with your driver, and reports you file.",
         NSCameraUsageDescription: CAMERA_PERMISSION_TEXT,
       },
     },
@@ -96,6 +96,15 @@ export default {
           backgroundColor: "#1C2B39",
         },
       ],
+      [
+        "expo-build-properties",
+        {
+          android: {
+            // R8 shrink + obfuscate (Play "DEX code optimization" warning).
+            enableMinifyInReleaseBuilds: true,
+          },
+        },
+      ],
       "expo-font",
       "expo-web-browser",
       "expo-secure-store",
@@ -130,6 +139,7 @@ export default {
         },
       ],
       "./plugins/withGradleMemory",
+      "./plugins/withOptionalFeatures",
       ...(isPreview ? ["./plugins/withChucker"] : []),
     ],
     experiments: {
