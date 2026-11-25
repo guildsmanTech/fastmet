@@ -7,9 +7,14 @@ import {
 import {queryClient} from "@/lib/queryClient";
 import {disconnectSocket} from "@/sockets/socket";
 import {useAppStore} from "@/store/useAppStore";
+import {useRatingPromptStore} from "@/store/useRatingPromptStore";
 import {versionHeaders} from "@/utils/appVersion";
 import {isTimeoutError, REQUEST_TIMEOUT_MS} from "@/utils/helpers/network";
-import {clearPushRegistrationCache} from "@/utils/helpers/pushRegistration";
+import {
+  clearDeliveredNotifications,
+  clearPushRegistrationCache,
+} from "@/utils/helpers/pushRegistration";
+import {clearRecentPlaces} from "@/utils/helpers/recentPlaceStorage";
 import {noteServerDateHeader} from "@/utils/helpers/serverClock";
 import axios, {InternalAxiosRequestConfig, isAxiosError} from "axios";
 import {Href, router} from "expo-router";
@@ -71,11 +76,16 @@ const DEVICE_UNLINKED_NOTICE: LogoutNotice = {
 // first caller tears down (one toast, one redirect), the rest share its promise.
 let activeLogoutPromise: Promise<void> | null = null;
 
+const LOGIN_ROUTE: Href = "/(auth)/auth";
+
 export const performLogout = (
-  redirectTo: Href = "/(auth)/auth",
+  redirectTo: Href = LOGIN_ROUTE,
   notice?: LogoutNotice,
 ): Promise<void> => {
   if (activeLogoutPromise) return activeLogoutPromise;
+
+  // Ban/suspension/unlink screens and notices: the user didn't choose this.
+  const forced = !!notice || redirectTo !== LOGIN_ROUTE;
 
   activeLogoutPromise = (async () => {
     if (notice) {
@@ -111,9 +121,17 @@ export const performLogout = (
     }
 
     disconnectSocket();
-    await clearPushRegistrationCache().catch(() => {});
+    void clearDeliveredNotifications(!forced);
+    await Promise.all([
+      clearPushRegistrationCache().catch(() => {}),
+      clearRecentPlaces(),
+    ]);
     useAppStore.getState().clearStates();
     useAppStore.getState().logout();
+    // A request cut off by a forced logout never settles, so its `finally`
+    // never hides the full-screen loading overlay.
+    useAppStore.getState().setLoading(false);
+    useRatingPromptStore.getState().clearRatingPrompt();
     queryClient.clear();
     router.replace(redirectTo);
   })().finally(() => {

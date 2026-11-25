@@ -18,7 +18,11 @@ import {
   getFastCurrentPosition,
 } from "@/utils/helpers/location";
 import { invalidateServiceAreas } from "@/utils/helpers/pickupArea";
-import { getArray, pushToArray } from "@/utils/helpers/recentPlaceStorage";
+import {
+  getArray,
+  pushToArray,
+  RECENT_PLACE_KEY,
+} from "@/utils/helpers/recentPlaceStorage";
 import { fetchWithTimeout } from "@/utils/helpers/network";
 import * as Contacts from "expo-contacts";
 import * as Location from "expo-location";
@@ -164,8 +168,6 @@ function pickupFields(check: AllowedPickup) {
     checkedVersion: check.version,
   };
 }
-
-const RECENT_PLACE_KEY = "recent_places";
 
 const SearchModal: React.FC<SearchModalProps> = ({ visible, onClose, type }) => {
   const [recentPlaces, setRecentPlaces] = useState<LocationDetails[]>([]);

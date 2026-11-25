@@ -5,6 +5,9 @@ import * as SecureStore from "expo-secure-store";
 const MAX_AGE_MS = 30 * 24 * 60 * 60 * 1000;
 const MAX_ITEMS = 3;
 
+/** The search modal's recent places (cleared on logout and on iOS reinstall). */
+export const RECENT_PLACE_KEY = "recent_places";
+
 type StoredPlace = NonNullable<LocationDetails> & { savedAt?: number };
 
 const isFresh = (item: StoredPlace | null, now: number) =>
@@ -59,4 +62,8 @@ const pushToArray = async (key: string, newItem: LocationDetails) => {
   }
 };
 
-export { getArray, pushToArray, saveArray };
+// The next account on this phone must not see this one's places.
+const clearRecentPlaces = () =>
+  SecureStore.deleteItemAsync(RECENT_PLACE_KEY).catch(() => {});
+
+export { clearRecentPlaces, getArray, pushToArray, saveArray };
