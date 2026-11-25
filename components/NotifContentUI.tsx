@@ -157,7 +157,8 @@ const DriverRow = ({
   <View className="flex-row items-center">
     <DriverPhotoPair
       profilePictureUrl={photo}
-      rating={hasRating(rating) ? rating : null}
+      // The server leaves the rating out for new drivers: show "New".
+      rating={hasRating(rating) ? rating : 0}
       size={52}
     />
     <View className="flex-1 ml-3">

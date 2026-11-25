@@ -59,9 +59,17 @@ export const getBookingsCounts = async () => {
   return res.data;
 };
 
-export const rateDriver = async (bookingId: string, rating: number) => {
-  const res = await api.patch(`/booking/rate-driver/${bookingId}`, {rating});
-  return res.data;
+export type RateDriverBody = {
+  rating: number;
+  /** Chip codes from constants/ratingReasons.ts. */
+  reasons: string[];
+  /** Seen by FastMet only, never by the driver. */
+  comment: string | null;
+};
+
+export const rateDriver = async (bookingId: string, body: RateDriverBody) => {
+  const res = await api.patch(`/booking/rate-driver/${bookingId}`, body);
+  return res.data as {success: boolean; message: string};
 };
 
 export const getRecentBookings = async (limit = 5) => {

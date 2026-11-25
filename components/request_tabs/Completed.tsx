@@ -1,10 +1,9 @@
 import {waitingFeeTotal} from "@/utils/helpers/waitingFee";
 import { useBookingSettings } from "@/hooks/useBookingSettings";
 import useSeeMoreDetails from "@/hooks/useSeeMoreDetails";
-import {
-  useMarkAsReadMutation,
-  useRateDriverMutation,
-} from "@/mutations/booking";
+import { useMarkAsReadMutation } from "@/mutations/booking";
+import { useRatingPromptStore } from "@/store/useRatingPromptStore";
+import { useIsFocused } from "@react-navigation/native";
 import { useUserBookings } from "@/queries/bookingQueries";
 import { CompletedBooking, Driver, LocationDetails } from "@/types/book";
 import { getBookingTimelineItems } from "@/utils/helpers/booking";
@@ -39,12 +38,22 @@ import BookingReportAction from "../BookingReportAction";
 import ImageViewer from "../ImageViewer";
 import DriverProfileSheet from "../modals/DriverProfileSheet";
 import DriverPhotoPair from "../DriverPhotoPair";
+import RateDriverSheet from "../rating/RateDriverSheet";
 
 export default function CompletedRoute({ count }: { count: number }) {
   const { modalVisible, setModalVisible, selectedRequest, handleSeeMorePress } =
     useSeeMoreDetails<CompletedBooking>();
   const [profileDriver, setProfileDriver] = useState<Driver | null>(null);
+  // Opened from the card / prompt, or from inside the details modal (iOS
+  // must then render it inside that modal).
+  const [rateTarget, setRateTarget] = useState<{
+    booking: CompletedBooking;
+    fromDetails: boolean;
+  } | null>(null);
   const { reportWindowDays } = useBookingSettings();
+  const isFocused = useIsFocused();
+  const promptBookingId = useRatingPromptStore((s) => s.bookingId);
+  const clearRatingPrompt = useRatingPromptStore((s) => s.clearRatingPrompt);
 
   const {
     data,
@@ -59,9 +68,46 @@ export default function CompletedRoute({ count }: { count: number }) {
   const { mutate: markAsReadBooking, isPending: isMarkingAsRead } =
     useMarkAsReadMutation();
 
+  const completedBookings = data?.pages.flatMap((page) => page.bookings) ?? [];
+  // The list copy stays current after rating; the selected copy is a snapshot.
+  const details = selectedRequest
+    ? (completedBookings.find((b) => b._id === selectedRequest._id) ??
+      selectedRequest)
+    : null;
+
+  const canRate = (booking: CompletedBooking) =>
+    booking.driverRating == null &&
+    !!booking.driver &&
+    isWithinReportWindow(booking.completedAt, reportWindowDays);
+
+  const canReportBooking = (booking: CompletedBooking) =>
+    !booking.clientReport &&
+    isWithinReportWindow(booking.completedAt, reportWindowDays);
+
   useEffect(() => {
     if (count > 0) markAsReadBooking("completed");
   }, [count, markAsReadBooking]);
+
+  // Ask for a rating right after a trip completes: once the booking is in
+  // the list, while this screen is in front and nothing else is open.
+  const promptBooking = promptBookingId
+    ? completedBookings.find((b) => b._id === promptBookingId)
+    : undefined;
+  const promptReady =
+    !!promptBooking &&
+    isFocused &&
+    !rateTarget &&
+    !modalVisible &&
+    profileDriver === null;
+  useEffect(() => {
+    if (!promptReady || !promptBooking) return;
+    clearRatingPrompt();
+    if (canRate(promptBooking)) {
+      setRateTarget({ booking: promptBooking, fromDetails: false });
+    }
+    // canRate only reads the booking and settings already in the deps.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [promptReady, promptBooking, clearRatingPrompt, reportWindowDays]);
 
   if (isPending || isMarkingAsRead)
     return (
@@ -78,8 +124,6 @@ export default function CompletedRoute({ count }: { count: number }) {
       </View>
     );
 
-  const completedBookings = data?.pages.flatMap((page) => page.bookings) ?? [];
-
   const profileSheet = (
     <DriverProfileSheet
       visible={profileDriver !== null}
@@ -87,6 +131,30 @@ export default function CompletedRoute({ count }: { count: number }) {
       onClose={() => setProfileDriver(null)}
     />
   );
+
+  const rateBooking = rateTarget?.booking;
+  const rateSheet = rateBooking ? (
+    <RateDriverSheet
+      key={rateBooking._id}
+      visible
+      bookingId={rateBooking._id}
+      driver={rateBooking.driver}
+      onClose={() => setRateTarget(null)}
+      onPressReport={
+        canReportBooking(rateBooking)
+          ? () => {
+              setRateTarget(null);
+              setModalVisible(false);
+              router.push({
+                pathname: "/(drawer)/support/fileReport",
+                params: { bookingId: rateBooking._id },
+              });
+            }
+          : undefined
+      }
+    />
+  ) : null;
+  const rateSheetInDetails = Platform.OS === "ios" && !!rateTarget?.fromDetails;
 
   return (
     <>
@@ -109,16 +177,18 @@ export default function CompletedRoute({ count }: { count: number }) {
             isCash={item.paymentMethod === "cash"}
             completedTime={item.completedAt}
             reportStatus={item.clientReport?.status ?? null}
-            canReport={
-              !item.clientReport &&
-              isWithinReportWindow(item.completedAt, reportWindowDays)
-            }
+            canReport={canReportBooking(item)}
+            myRating={item.driverRating ?? null}
+            canRate={canRate(item)}
             onPressSeeMore={() => handleSeeMorePress(item)}
             onPressReport={() =>
               router.push({
                 pathname: "/(drawer)/support/fileReport",
                 params: { bookingId: item._id },
               })
+            }
+            onPressRate={() =>
+              setRateTarget({ booking: item, fromDetails: false })
             }
           />
         )}
@@ -164,20 +234,27 @@ export default function CompletedRoute({ count }: { count: number }) {
           return null;
         }}
       />
-      {selectedRequest && (
+      {details && (
         <SeeMoreModal
+          key={details._id}
           visible={modalVisible}
           onClose={() => setModalVisible(false)}
-          data={selectedRequest}
+          data={details}
           isAccepted={true}
-          onPressDriverProfile={() => setProfileDriver(selectedRequest.driver)}
+          onPressDriverProfile={() => setProfileDriver(details.driver)}
+          canRate={canRate(details)}
+          onPressRate={() =>
+            setRateTarget({ booking: details, fromDetails: true })
+          }
         >
           {/* Opens on top of the details; iOS can only show it from inside them. */}
           {Platform.OS === "ios" && profileSheet}
+          {rateSheetInDetails && rateSheet}
         </SeeMoreModal>
       )}
 
       {Platform.OS !== "ios" && profileSheet}
+      {!rateSheetInDetails && rateSheet}
     </>
   );
 }
@@ -199,9 +276,48 @@ type CompleteCardProps = {
   reportStatus?: "pending" | "resolved" | "dismissed" | null;
   /** Null when the driver's account no longer exists. */
   driver: Driver | null;
+  /** The customer's own stars; null when not rated. */
+  myRating: number | null;
+  canRate: boolean;
   onPressSeeMore: () => void;
   onPressReport: () => void;
+  onPressRate: () => void;
 };
+
+/** "You rated ★N", or the Rate button while it can still be rated. */
+function RatingAction({
+  myRating,
+  canRate,
+  onPressRate,
+}: {
+  myRating: number | null;
+  canRate: boolean;
+  onPressRate: () => void;
+}) {
+  if (myRating != null) {
+    return (
+      <View className="flex-row gap-1 items-center">
+        <Ionicons name="star" size={14} color="#FFC107" />
+        <Text className="text-xs text-gray-500">You rated {myRating}</Text>
+      </View>
+    );
+  }
+  if (!canRate) return null;
+  return (
+    <Pressable
+      onPress={onPressRate}
+      hitSlop={6}
+      accessibilityRole="button"
+      accessibilityLabel="Rate driver"
+      className="flex-row gap-1 items-center px-3 py-1.5 rounded-full border border-lightPrimary active:opacity-70"
+    >
+      <Ionicons name="star-outline" size={14} color="#ED8718" />
+      <Text className="text-xs font-semibold text-darkPrimary">
+        Rate driver
+      </Text>
+    </Pressable>
+  );
+}
 
 const CompletedCard = ({
   vehicle,
@@ -215,8 +331,11 @@ const CompletedCard = ({
   canReport,
   reportStatus,
   driver,
+  myRating,
+  canRate,
   onPressSeeMore,
   onPressReport,
+  onPressRate,
 }: CompleteCardProps) => {
   const formatted = new Date(completedTime).toLocaleString("en-US", {
     month: "short", // "Nov"
@@ -272,10 +391,17 @@ const CompletedCard = ({
                   rating={driver.rating}
                   onPressPhoto={() => onPressSeeMore()}
                 />
-                <View className="flex-1">
+                <View className="flex-1 items-start">
                   <Text className="text-lg font-semibold text-gray-800 capitalize">
                     {driver.name}
                   </Text>
+                  <View className="mt-1">
+                    <RatingAction
+                      myRating={myRating}
+                      canRate={canRate}
+                      onPressRate={onPressRate}
+                    />
+                  </View>
                 </View>
               </View>
             ) : (
@@ -349,6 +475,8 @@ function SeeMoreModal({
   onClose,
   data,
   onPressDriverProfile,
+  canRate,
+  onPressRate,
   children,
 }: {
   visible: boolean;
@@ -356,6 +484,8 @@ function SeeMoreModal({
   data: CompletedBooking;
   isAccepted: boolean;
   onPressDriverProfile?: () => void;
+  canRate: boolean;
+  onPressRate: () => void;
   /** Modals opened on top of this one (iOS can only show them from inside it). */
   children?: ReactNode;
 }) {
@@ -363,42 +493,15 @@ function SeeMoreModal({
   const { reportWindowDays } = useBookingSettings();
   const [isImageViewVisible, setIsImageViewVisible] = useState(false);
   const [selectedImage, setSelectedImage] = useState<string>("");
-  const [userRating, setUserRating] = useState(0);
-  const [showRatingCard, setShowRatingCard] = useState(false);
 
   const canReport =
     !data.clientReport &&
     isWithinReportWindow(data.completedAt, reportWindowDays);
-  const { mutate, isPending, error } = useRateDriverMutation();
 
   const openImageViewer = (imageUrl: string) => {
     setSelectedImage(imageUrl);
     setIsImageViewVisible(true);
   };
-
-  const handleRateDriver = () => {
-    if (userRating > 0) {
-      mutate(
-        { bookingId: data._id, rating: userRating },
-        {
-          onSuccess: (data) => {
-            setShowRatingCard(false);
-            setUserRating(0);
-            onClose();
-          },
-        },
-      );
-    }
-  };
-
-  useEffect(() => {
-    const timeoutId = setTimeout(() => {
-      if (data.driverRating !== null) setShowRatingCard(false);
-      else setShowRatingCard(true);
-    }, 7000);
-
-    return () => clearTimeout(timeoutId);
-  }, [visible, data.driverRating]);
 
   // Memoize calculations to prevent recalculation on every render
   const { totalServicesPrice, hasAddedServices, hasFreeServices } =
@@ -456,7 +559,7 @@ function SeeMoreModal({
           showsVerticalScrollIndicator={false}
           contentContainerStyle={{
             gap: 20,
-            paddingBottom: showRatingCard ? 170 : 30,
+            paddingBottom: 30,
           }}
         >
           <View className="p-5 rounded-2xl bg-lightPrimary">
@@ -516,23 +619,17 @@ function SeeMoreModal({
                         </Text>
                       </Pressable>
                     )}
+                    <View className="items-start mt-2">
+                      <RatingAction
+                        myRating={data.driverRating ?? null}
+                        canRate={canRate}
+                        onPressRate={onPressRate}
+                      />
+                    </View>
                   </View>
                 </View>
 
                 <View className="flex-row gap-4 items-center">
-                  {data.driverRating !== null && (
-                    <View className="items-end">
-                      <Text className="mb-1 text-xs text-gray-500">
-                        Your Rating
-                      </Text>
-                      <View className="flex-row gap-1 items-center">
-                        <Ionicons name="star" size={16} color="#FFD700" />
-                        <Text className="text-sm font-semibold text-gray-800">
-                          {data.driverRating}
-                        </Text>
-                      </View>
-                    </View>
-                  )}
                   <BookingReportAction
                     canReport={canReport}
                     reportStatus={data.clientReport?.status ?? null}
@@ -735,77 +832,6 @@ function SeeMoreModal({
           )}
 
         </ScrollView>
-
-        {/* Floating Rating Card */}
-        {showRatingCard && (
-          <View
-            style={{
-              position: "absolute",
-              bottom: insets.bottom + 10,
-              left: 16,
-              right: 16,
-              backgroundColor: "white",
-              borderRadius: 16,
-              padding: 16,
-              shadowColor: "#000",
-              shadowOffset: { width: 0, height: -2 },
-              shadowOpacity: 0.1,
-              shadowRadius: 8,
-              elevation: 5,
-            }}
-          >
-            <View className="flex-row justify-between items-center mb-3">
-              <Text className="text-base font-semibold text-gray-800">
-                Rate this driver
-              </Text>
-              <Pressable
-                onPress={() => setShowRatingCard(false)}
-                hitSlop={{ top: 10, left: 10, bottom: 10, right: 10 }}
-              >
-                <Ionicons name="close" size={24} color="#666" />
-              </Pressable>
-            </View>
-
-            {/* Star Rating */}
-            <View className="flex-row gap-2 justify-center items-center mb-4">
-              {[1, 2, 3, 4, 5].map((star) => (
-                <Pressable
-                  key={star}
-                  onPress={() => setUserRating(star)}
-                  className="active:scale-110"
-                >
-                  <Ionicons
-                    name={star <= userRating ? "star" : "star-outline"}
-                    size={40}
-                    color={star <= userRating ? "#FFD700" : "#D1D5DB"}
-                  />
-                </Pressable>
-              ))}
-            </View>
-
-            {/* Rate Button */}
-            <Pressable
-              onPress={handleRateDriver}
-              disabled={userRating === 0 || isPending}
-              className={`py-3 rounded-xl ${userRating > 0 ? "bg-lightPrimary" : "bg-gray-300"
-                }`}
-            >
-              <Text className="text-base font-semibold text-center text-white">
-                {isPending
-                  ? "Please wait..."
-                  : userRating > 0
-                    ? `Rate ${userRating} Star${userRating > 1 ? "s" : ""}`
-                    : "Select Rating"}
-              </Text>
-            </Pressable>
-            {error && (
-              <Text className="mt-2 text-sm text-center text-red-500">
-                {error.response?.data?.message ??
-                  "Failed to submit rating. Please try again."}
-              </Text>
-            )}
-          </View>
-        )}
       </View>
       <ImageViewer
         images={[{ uri: selectedImage }]}

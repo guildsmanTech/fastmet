@@ -1,6 +1,7 @@
 import {queryClient} from "@/lib/queryClient";
 import {useAppStore} from "@/store/useAppStore";
 import {useDriverLocationStore} from "@/store/useDriverLocationStore";
+import {useRatingPromptStore} from "@/store/useRatingPromptStore";
 import {
   AutoAcceptUpdatedPayload,
   Booking,
@@ -588,6 +589,9 @@ export const bookingCompleted = (socket: Socket) => {
     // Clear local tracking caches for this booking only
     useAppStore.getState().clearLiveEtaCache(bookingId);
     useDriverLocationStore.getState().clearDriverLocationCache(bookingId);
+
+    // The Completed tab asks for a rating once this booking is in its list.
+    useRatingPromptStore.getState().promptRating(bookingId);
 
     // Fallback sync + counts (and voucher may have been fulfilled)
     queryClient.invalidateQueries({
