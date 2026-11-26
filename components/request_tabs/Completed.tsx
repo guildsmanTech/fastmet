@@ -35,6 +35,7 @@ import {
   SelectedServices,
 } from "../BookingSeeMoreInfo";
 import BookingReportAction from "../BookingReportAction";
+import BookingHelpButton from "../support/BookingHelpButton";
 import ImageViewer from "../ImageViewer";
 import DriverProfileSheet from "../modals/DriverProfileSheet";
 import DriverPhotoPair from "../DriverPhotoPair";
@@ -831,6 +832,11 @@ function SeeMoreModal({
             />
           )}
 
+          <BookingHelpButton
+            bookingId={data._id}
+            bookingRef={data.bookingRef}
+            onBeforeOpen={onClose}
+          />
         </ScrollView>
       </View>
       <ImageViewer

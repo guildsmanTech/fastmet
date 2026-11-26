@@ -43,6 +43,7 @@ type PersistedState = Pick<
   | "preRegistered"
   | "email"
   | "dismissedSoftBuild"
+  | "supportFabCollapsed"
 >;
 
 export const useAppStore = create<AppStore>()(
@@ -75,6 +76,7 @@ export const useAppStore = create<AppStore>()(
         preRegistered: state.preRegistered,
         email: state.email,
         dismissedSoftBuild: state.dismissedSoftBuild,
+        supportFabCollapsed: state.supportFabCollapsed,
       }),
     },
   ),

@@ -5,6 +5,7 @@ import LiveTrackingMapScreen from "@/components/maps/LiveTrackingMapScreen";
 import {describeDriverQueue} from "@/utils/helpers/driverWorkload";
 import {useShareRouteMutation} from "@/mutations/booking";
 import {useBooking} from "@/queries/bookingQueries";
+import {useSupportSummary} from "@/queries/supportQueries";
 import {
   clearConversationUnreadInCache,
   getConversationUnreadFromCache,
@@ -13,6 +14,7 @@ import {useSocket} from "@/sockets/context/SocketProvider";
 import {useAppStore} from "@/store/useAppStore";
 import {createConversationId} from "@/utils/helpers/booking";
 import {openChat as openChatScreen} from "@/utils/helpers/openChat";
+import {openSupportChat} from "@/utils/helpers/openSupportChat";
 import {Ionicons} from "@expo/vector-icons";
 import {
   router,
@@ -64,6 +66,8 @@ export default function ViewOnMap() {
 
   const {data: booking, isPending, error} = useBooking(bookingId ?? "");
   const shareRoute = useShareRouteMutation();
+  // "Get help with this booking" (headset, top right of the sheet).
+  const {data: support} = useSupportSummary(true);
 
   const clientId = useAppStore((s) => s.id);
   const activeConversationId = useMemo(() => {
@@ -302,6 +306,26 @@ export default function ViewOnMap() {
                     ? "Collecting your package"
                     : "On the way"}
             </Text>
+            {support?.eligible && (
+              <Pressable
+                onPress={() =>
+                  openSupportChat({
+                    bookingId: booking._id,
+                    bookingRef: booking.bookingRef,
+                  })
+                }
+                className="absolute right-0 -top-1"
+                hitSlop={20}
+                accessibilityRole="button"
+                accessibilityLabel="Get help with this booking from FastMet Support"
+              >
+                <Ionicons
+                  name="headset-outline"
+                  size={Platform.OS === "ios" ? 28 : 26}
+                  color="#FFA840"
+                />
+              </Pressable>
+            )}
           </View>
 
           {booking.handoverPending && booking.status !== "need_continuance" && (

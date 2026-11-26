@@ -16,6 +16,7 @@ import {SafeAreaProvider} from "react-native-safe-area-context";
 import AnimatedSplash from "@/components/AnimatedSplash";
 import LoadingModal from "@/components/modals/loading";
 import OfflineBanner from "@/components/OfflineBanner";
+import SupportChatFab from "@/components/support/SupportChatFab";
 import UpdateGate from "@/components/UpdateGate";
 import {iosToastTopOffset, toastConfig} from "@/config/toastConfig";
 import {useAuth} from "@/hooks/useAuth";
@@ -178,7 +179,8 @@ export default Sentry.wrap(function RootLayout() {
               </Stack.Protected>
             </Stack>
           </SocketProvider>
-          {/* Before Toast, so toasts draw over it. */}
+          {/* Before Toast, so toasts draw over these. */}
+          <SupportChatFab />
           <OfflineBanner />
           <Toast
             config={toastConfig}

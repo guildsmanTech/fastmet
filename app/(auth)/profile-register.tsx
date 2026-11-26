@@ -1,4 +1,5 @@
 import CustomKeyAvoidingView from "@/components/CustomKeyAvoid";
+import {refreshSupportSummary} from "@/queries/supportQueries";
 import AddressInput from "@/components/inputs/AddressInput";
 import { useAllowedDomains } from "@/hooks/useAllowedDomains";
 import { useAuthGuard } from "@/hooks/useAuthGuard";
@@ -127,6 +128,8 @@ export default function ProfileRegistration() {
           gender: user.gender,
         });
 
+        // Profile done: support chat becomes available.
+        refreshSupportSummary();
         router.replace("/(auth)/face-verification" as Href);
       }
     } catch (error) {

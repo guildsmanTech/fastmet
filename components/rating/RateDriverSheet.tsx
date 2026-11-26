@@ -6,7 +6,7 @@ import {
 import {useRateDriverMutation} from "@/mutations/booking";
 import type {Driver} from "@/types/book";
 import {Ionicons} from "@expo/vector-icons";
-import {useState} from "react";
+import {useRef, useState} from "react";
 import {
   ActivityIndicator,
   KeyboardAvoidingView,
@@ -49,6 +49,14 @@ export default function RateDriverSheet({
   const [reasons, setReasons] = useState<string[]>([]);
   const [comment, setComment] = useState("");
   const {mutate, isPending, error, reset} = useRateDriverMutation();
+  const scrollRef = useRef<ScrollView>(null);
+  const commentFocused = useRef(false);
+
+  // The comment box sits near the bottom, so keep it (and Submit) in view
+  // when the keyboard shrinks the sheet.
+  const revealComment = () => {
+    if (commentFocused.current) scrollRef.current?.scrollToEnd({animated: true});
+  };
 
   const options = stars > 0 ? reasonsForStars(stars) : [];
   const isLow = stars > 0 && stars <= 3;
@@ -100,9 +108,12 @@ export default function RateDriverSheet({
       onRequestClose={close}
       statusBarTranslucent
     >
+      {/* A Modal isn't resized for the keyboard on Android (more so with
+          statusBarTranslucent), so pad on both platforms. */}
       <KeyboardAvoidingView
-        className="flex-1"
-        behavior={Platform.OS === "ios" ? "padding" : undefined}
+        style={{flex: 1}}
+        behavior="padding"
+        keyboardVerticalOffset={Platform.OS === "ios" ? 0 : 24}
       >
         <View className="flex-1 justify-end bg-black/50">
           <Pressable
@@ -131,9 +142,11 @@ export default function RateDriverSheet({
             </View>
 
             <ScrollView
+              ref={scrollRef}
               className="px-5"
               keyboardShouldPersistTaps="handled"
               showsVerticalScrollIndicator={false}
+              onLayout={revealComment}
             >
               {driver && (
                 <View className="flex-row gap-3 items-center mb-4">
@@ -233,6 +246,13 @@ export default function RateDriverSheet({
                   <TextInput
                     value={comment}
                     onChangeText={setComment}
+                    onFocus={() => {
+                      commentFocused.current = true;
+                      revealComment();
+                    }}
+                    onBlur={() => {
+                      commentFocused.current = false;
+                    }}
                     maxLength={RATING_COMMENT_MAX}
                     placeholder="Add a comment for FastMet (optional)"
                     placeholderTextColor="#9CA3AF"
