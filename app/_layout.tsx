@@ -11,6 +11,7 @@ import {SplashScreen, Stack} from "expo-router";
 import {useEffect, useState} from "react";
 import {Platform, Pressable, StatusBar, Text, View} from "react-native";
 import {GestureHandlerRootView} from "react-native-gesture-handler";
+import {KeyboardProvider} from "react-native-keyboard-controller";
 import {SafeAreaProvider} from "react-native-safe-area-context";
 
 import AnimatedSplash from "@/components/AnimatedSplash";
@@ -160,39 +161,44 @@ export default Sentry.wrap(function RootLayout() {
 
   return (
     <GestureHandlerRootView style={{flex: 1}}>
-      <SafeAreaProvider>
-        <QueryClientProvider client={queryClient}>
-          <BookingSettingsBootstrap />
-          <ServiceAreasBootstrap />
-          <SocketProvider>
-            <AuthMetaSync />
-            <Stack screenOptions={{headerShown: false}}>
-              <Stack.Protected guard={preRegActive}>
-                <Stack.Screen name="(pre_registration)" />
-              </Stack.Protected>
+      {/* Tracks the keyboard inside Modals too (RN's own keyboard events
+          don't reach an Android Modal's window). Translucent bars keep the
+          app edge-to-edge, as safe-area insets already handle the bars. */}
+      <KeyboardProvider statusBarTranslucent navigationBarTranslucent>
+        <SafeAreaProvider>
+          <QueryClientProvider client={queryClient}>
+            <BookingSettingsBootstrap />
+            <ServiceAreasBootstrap />
+            <SocketProvider>
+              <AuthMetaSync />
+              <Stack screenOptions={{headerShown: false}}>
+                <Stack.Protected guard={preRegActive}>
+                  <Stack.Screen name="(pre_registration)" />
+                </Stack.Protected>
 
-              <Stack.Protected guard={!preRegActive}>
-                <Stack.Screen name="(drawer)" />
-                <Stack.Screen name="(auth)" />
-                <Stack.Screen name="(root_screens)" />
-                <Stack.Screen name="(public_screens)" />
-              </Stack.Protected>
-            </Stack>
-          </SocketProvider>
-          {/* Before Toast, so toasts draw over these. */}
-          <SupportChatFab />
-          <OfflineBanner />
-          <Toast
-            config={toastConfig}
-            topOffset={Platform.OS === "ios" ? iosToastTopOffset : undefined}
-          />
-          <LoadingModal />
-          {/* Last, so a forced update sits on top of the other modals. */}
-          <UpdateGate />
-        </QueryClientProvider>
+                <Stack.Protected guard={!preRegActive}>
+                  <Stack.Screen name="(drawer)" />
+                  <Stack.Screen name="(auth)" />
+                  <Stack.Screen name="(root_screens)" />
+                  <Stack.Screen name="(public_screens)" />
+                </Stack.Protected>
+              </Stack>
+            </SocketProvider>
+            {/* Before Toast, so toasts draw over these. */}
+            <SupportChatFab />
+            <OfflineBanner />
+            <Toast
+              config={toastConfig}
+              topOffset={Platform.OS === "ios" ? iosToastTopOffset : undefined}
+            />
+            <LoadingModal />
+            {/* Last, so a forced update sits on top of the other modals. */}
+            <UpdateGate />
+          </QueryClientProvider>
 
-        <StatusBar backgroundColor="#0F2535" barStyle="light-content" />
-      </SafeAreaProvider>
+          <StatusBar backgroundColor="#0F2535" barStyle="light-content" />
+        </SafeAreaProvider>
+      </KeyboardProvider>
     </GestureHandlerRootView>
   );
 });

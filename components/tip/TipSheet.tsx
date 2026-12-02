@@ -2,14 +2,13 @@ import {Ionicons} from "@expo/vector-icons";
 import {useEffect, useMemo, useState} from "react";
 import {
   ActivityIndicator,
-  KeyboardAvoidingView,
   Modal,
-  Platform,
   Pressable,
   Text,
   TextInput,
   View,
 } from "react-native";
+import {KeyboardAvoidingView} from "react-native-keyboard-controller";
 import {useSafeAreaInsets} from "react-native-safe-area-context";
 
 const PRESETS = [20, 50, 100, 200];
@@ -97,13 +96,10 @@ export default function TipSheet({
       onRequestClose={onClose}
       statusBarTranslucent
     >
-      {/* A Modal isn't resized for the keyboard on Android (more so with
-          statusBarTranslucent), so pad on both platforms. */}
-      <KeyboardAvoidingView
-        style={{flex: 1}}
-        behavior="padding"
-        keyboardVerticalOffset={Platform.OS === "ios" ? 0 : 24}
-      >
+      {/* keyboard-controller's version: RN's KeyboardAvoidingView gets no
+          usable keyboard height inside an Android Modal, so the sheet
+          stayed behind the keyboard. */}
+      <KeyboardAvoidingView style={{flex: 1}} behavior="padding">
         <Pressable
           className="flex-1 bg-black/50"
           onPress={onClose}
