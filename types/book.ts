@@ -218,11 +218,13 @@ export type Booking = {
   waitingFee?: WaitingFeeState | null;
   completedAt?: string | null;
   cancelledAt: string | null;
-  cancelledBy?: "client" | "driver" | "system" | null;
+  cancelledBy?: "client" | "driver" | "system" | "admin" | null;
   cancellationReason?:
     | "no_show_client"
     | "no_show_driver"
     | "cargo_mismatch"
+    | "suspicious_booking"
+    | "verification_timeout"
     | "other"
     | null;
   requestedDrivers: RequestedDriver[];

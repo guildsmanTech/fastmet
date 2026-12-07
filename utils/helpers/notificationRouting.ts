@@ -69,10 +69,11 @@ async function openOfferedBooking(
       return;
     }
 
-    // Still searching (or waiting for the pooling trip to start).
+    // Still searching, being verified (on hold), or waiting for the
+    // pooling trip to start.
     pushOnce({
       pathname: "/(root_screens)/booking/searchingDriver",
-      params: {bookingId, type},
+      params: {bookingId, type, ...(status === "on_hold" ? {onHold: "1"} : {})},
     });
   } catch {
     // navigation not ready — ignore

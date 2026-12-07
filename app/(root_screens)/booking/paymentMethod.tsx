@@ -373,6 +373,8 @@ export default function PaymentMethod() {
       success: boolean;
       bookingId: string;
       message: string;
+      /** "on_hold": saved, but held for verification before any search. */
+      status?: string;
       noDriversOnline?: boolean;
       /** Scanned-QR booking: the driver was assigned directly. */
       driverAssigned?: boolean;
@@ -435,6 +437,9 @@ export default function PaymentMethod() {
 
         if (!state.bookingType) return;
 
+        const onHold = data.status === "on_hold";
+        if (onHold) newBooking.status = "on_hold";
+
         if (state.bookingType.type === "asap" && data.driverAssigned) {
           // Scanned driver took it directly: straight to the trip map.
           queryClient.invalidateQueries({queryKey: ["userBookingCounts"]});
@@ -473,6 +478,7 @@ export default function PaymentMethod() {
             params: {
               bookingId: data.bookingId,
               type: state.bookingType.type,
+              ...(onHold ? {onHold: "1"} : {}),
             },
           });
 
@@ -490,10 +496,12 @@ export default function PaymentMethod() {
           }
         } else {
           Toast.show({
-            type: data.noDriversOnline ? "info" : "success",
-            text1: data.noDriversOnline
-              ? "Booking saved"
-              : "Booking Request Saved",
+            type: onHold || data.noDriversOnline ? "info" : "success",
+            text1: onHold
+              ? "Verifying your booking"
+              : data.noDriversOnline
+                ? "Booking saved"
+                : "Booking Request Saved",
             text2: data.message,
             position: "top",
             visibilityTime: 5_000,

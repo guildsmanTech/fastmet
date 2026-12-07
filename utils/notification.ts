@@ -30,6 +30,7 @@ export enum NOTIFICATION_TYPES {
   driver_confirmed_reschedule = "driver_confirmed_reschedule",
   driver_started_scheduled_trip = "driver_started_scheduled_trip",
   booking_cancelled_admin = "booking_cancelled_admin",
+  booking_verification_expired = "booking_verification_expired",
   booking_cancelled_driver_unavailable = "booking_cancelled_driver_unavailable",
   driver_account_restricted = "driver_account_restricted",
   booking_force_completed_admin = "booking_force_completed_admin",
@@ -151,6 +152,12 @@ export const NOTIFICATION_CONFIG: Record<
     color: "#DC2626", // red
     label: "Cancelled by Support",
     action: VIEW_CANCELLED,
+  },
+  [NOTIFICATION_TYPES.booking_verification_expired]: {
+    icon: "shield-checkmark",
+    color: "#64748B", // slate
+    label: "Booking Not Confirmed",
+    action: BOOK_AGAIN,
   },
   [NOTIFICATION_TYPES.booking_cancelled_driver_unavailable]: {
     icon: "alert-circle",

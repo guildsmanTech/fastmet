@@ -39,6 +39,8 @@ const BOOKING_PROGRESS_EVENTS = [
   "bookingCancelled",
   "bookingCancelledByDriver",
   "bookingExpired",
+  // A hold drops every offer.
+  "bookingOnHold",
 ];
 
 /** Removes tray pushes whose action is done when a booking moves on. */

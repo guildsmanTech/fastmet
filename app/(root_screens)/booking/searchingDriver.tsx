@@ -80,13 +80,17 @@ const formatRadius = (km: number) => {
 
 export default function SearchingDriver() {
   //get params
-  const {bookingId, type} = useLocalSearchParams<{
+  const {bookingId, type, onHold} = useLocalSearchParams<{
     bookingId: string;
     type: "asap" | "pooling";
+    /** "1": the booking was saved on hold for verification. */
+    onHold?: string;
   }>();
 
   const isPooling = type === "pooling";
   const [waitingForTripStart, setWaitingForTripStart] = useState(false);
+  // Held for verification: no search or offers until support clears it.
+  const [verifying, setVerifying] = useState(onHold === "1");
 
   const sweepAnim = useRef(new Animated.Value(0)).current;
   const pulseAnim = useRef(new Animated.Value(0)).current;
@@ -149,7 +153,7 @@ export default function SearchingDriver() {
     },
   );
   const tipLocked = drivers.length > 0;
-  const canEditTip = !waitingForTripStart && !isExiting;
+  const canEditTip = !waitingForTripStart && !verifying && !isExiting;
   useEffect(() => {
     if (!canEditTip) setTipSheetOpen(false);
   }, [canEditTip]);
@@ -162,10 +166,11 @@ export default function SearchingDriver() {
     bookingId,
     setAutoAccept,
   );
-  const canChangeAutoAccept = !waitingForTripStart && !isExiting;
+  const canChangeAutoAccept = !waitingForTripStart && !verifying && !isExiting;
 
   // Scan the QR of a driver the client is with: assigns them directly (ASAP).
-  const canScanQr = !isPooling && !waitingForTripStart && !isExiting;
+  const canScanQr =
+    !isPooling && !waitingForTripStart && !verifying && !isExiting;
   const [qrScannerOpen, setQrScannerOpen] = useState(false);
   const [qrAssigning, setQrAssigning] = useState(false);
   const qrTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -209,6 +214,7 @@ export default function SearchingDriver() {
 
       // Pooling: accepted, waiting for the driver to start the trip.
       setWaitingForTripStart(isPooling && booking.status === "pending");
+      setVerifying(booking.status === "on_hold");
 
       setTipAmount(booking.tipAmount ?? 0);
       setAutoAccept(booking.autoAccept === true);
@@ -368,9 +374,15 @@ export default function SearchingDriver() {
       useDriverLocationStore.getState().clearDriverLocationCache(bookingId);
 
       exitToDrawer("/(drawer)/(tabs)/request?tab=cancelled");
+      // Rewards list: a returned voucher is usable again.
+      if (!cancelRequestedRef.current) {
+        void queryClient.invalidateQueries({queryKey: ["rewards"], exact: false});
+      }
       Toast.show({
         type: cancelRequestedRef.current ? "success" : "info",
-        text1: "Booking Cancelled",
+        text1: cancelRequestedRef.current
+          ? "Booking Cancelled"
+          : notification?.title || "Booking Cancelled",
         text2: cancelRequestedRef.current
           ? "Successfully cancelled booking"
           : notification?.message || "This booking was cancelled.",
@@ -569,12 +581,51 @@ export default function SearchingDriver() {
       exitToDrawer("/(drawer)/book");
     };
 
+    // Support held the booking to verify it: offers were withdrawn.
+    const handleBookingOnHold = ({
+      bookingId: heldId,
+      message,
+    }: {
+      bookingId?: string;
+      message?: string;
+    }) => {
+      if (!isThisBooking(heldId)) return;
+      setVerifying(true);
+      setDrivers([]);
+      setSelectedDriver(null);
+      Toast.show({
+        type: "info",
+        text1: "Verifying your booking",
+        text2: message || "This usually takes a few minutes.",
+        position: "top",
+        visibilityTime: 6_000,
+        swipeable: true,
+        topOffset: TOAST_TOP_OFFSET,
+      });
+    };
+
+    const handleBookingHoldCleared = ({bookingId: clearedId}: {bookingId?: string}) => {
+      if (!isThisBooking(clearedId)) return;
+      setVerifying(false);
+      Toast.show({
+        type: "success",
+        text1: "Booking confirmed",
+        text2: "We're finding you a driver now.",
+        position: "top",
+        visibilityTime: 5_000,
+        swipeable: true,
+        topOffset: TOAST_TOP_OFFSET,
+      });
+    };
+
     socket.on("bookingCancelled", handleBookingCancelled);
     socket.on("driverAccepted", handleDriverAccepted);
     socket.on("poolingTripStarted", handlePoolingTripStarted);
     socket.on("poolingOfferResult", handlePoolingOfferResult);
     socket.on("error", errorHandler);
     socket.on("bookingExpired", handleBookingExpired);
+    socket.on("bookingOnHold", handleBookingOnHold);
+    socket.on("bookingHoldCleared", handleBookingHoldCleared);
 
     return () => {
       socket.off("bookingCancelled", handleBookingCancelled);
@@ -583,6 +634,8 @@ export default function SearchingDriver() {
       socket.off("poolingOfferResult", handlePoolingOfferResult);
       socket.off("error", errorHandler);
       socket.off("bookingExpired", handleBookingExpired);
+      socket.off("bookingOnHold", handleBookingOnHold);
+      socket.off("bookingHoldCleared", handleBookingHoldCleared);
     };
   }, [
     socket,
@@ -762,7 +815,11 @@ export default function SearchingDriver() {
         style={{paddingTop: showOffers ? Math.max(40, inset.top + 12) : 40}}
       >
         {/* Top Section: Status (ASAP and pooling share the radius search) */}
-        <SearchRadiusIndicator bookingId={bookingId} compact={showOffers} />
+        <SearchRadiusIndicator
+          bookingId={bookingId}
+          compact={showOffers}
+          verifying={verifying}
+        />
 
         {/* Center Section: The Radar (takes the leftover height) */}
         <View
@@ -1362,10 +1419,13 @@ DriverRow.displayName = "DriverRow";
 const SearchRadiusIndicator = ({
   bookingId,
   compact = false,
+  verifying = false,
 }: {
   bookingId: string;
   /** One pill instead of the full header (offers are on screen). */
   compact?: boolean;
+  /** Held for verification: no search is running yet. */
+  verifying?: boolean;
 }) => {
   const [searchRadius, setSearchRadius] = useState(0.1);
   const [searchAttempt, setSearchAttempt] = useState(1);
@@ -1393,6 +1453,20 @@ const SearchRadiusIndicator = ({
       socket.off("radiusExpansion", handleRadiusExpansion);
     };
   }, [socket, bookingId]);
+
+  if (verifying) {
+    return (
+      <View className="items-center mt-10">
+        <Text className="text-2xl font-bold tracking-tight text-white">
+          Verifying your booking...
+        </Text>
+        <Text className="mt-2 text-sm text-center text-gray-400">
+          This usually takes a few minutes. We&apos;ll start finding a driver
+          right after.
+        </Text>
+      </View>
+    );
+  }
 
   // Same component in both modes so radius/attempt state survives the switch.
   if (compact) {

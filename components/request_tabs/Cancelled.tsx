@@ -98,6 +98,7 @@ export default function CancelledRoute({ count }: { count: number }) {
             }
             cancelledAt={item.cancelledAt!}
             cargoMismatch={item.cancellationReason === "cargo_mismatch"}
+            verificationNote={VERIFICATION_NOTES[item.cancellationReason ?? ""]}
           />
         )}
         keyExtractor={(item) => item._id}
@@ -181,8 +182,18 @@ type CancelledCardProps = {
   reportStatus?: "pending" | "resolved" | "dismissed" | null;
   /** The driver cancelled at pickup: the item didn't match the booking. */
   cargoMismatch?: boolean;
+  /** Cancelled while support was verifying the booking. */
+  verificationNote?: string;
   onPressSeeMore: () => void;
   onPressReport: () => void;
+};
+
+// Neutral wording: the client never sees why a booking was checked.
+const VERIFICATION_NOTES: Record<string, string> = {
+  verification_timeout:
+    "We couldn't confirm this booking in time, so it was cancelled. You weren't charged.",
+  suspicious_booking:
+    "Support cancelled this booking. You weren't charged. Contact support if you have questions.",
 };
 
 const CancelledCard = ({
@@ -199,6 +210,7 @@ const CancelledCard = ({
   canReport,
   reportStatus,
   cargoMismatch,
+  verificationNote,
   onPressSeeMore,
   onPressReport,
 }: CancelledCardProps) => {
@@ -312,6 +324,14 @@ const CancelledCard = ({
                 The driver cancelled because the item didn&apos;t match the
                 booking details. See their report in Customer Support, My
                 Reports.
+              </Text>
+            </View>
+          )}
+          {verificationNote && (
+            <View className="flex-row gap-2 p-3 mx-2 mt-3 bg-slate-50 rounded-lg border border-slate-200">
+              <Ionicons name="shield-checkmark-outline" size={18} color="#475569" />
+              <Text className="flex-1 text-xs leading-5 text-slate-700">
+                {verificationNote}
               </Text>
             </View>
           )}
