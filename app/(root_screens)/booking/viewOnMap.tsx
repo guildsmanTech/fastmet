@@ -2,7 +2,10 @@ import WaitingFeeBanner from "@/components/WaitingFeeBanner";
 import DriverPhotoPair from "@/components/DriverPhotoPair";
 import DriverWorkloadNotice from "@/components/DriverWorkloadNotice";
 import LiveTrackingMapScreen from "@/components/maps/LiveTrackingMapScreen";
-import {describeDriverQueue} from "@/utils/helpers/driverWorkload";
+import {
+  describeDriverQueue,
+  isOtherBookingFirst,
+} from "@/utils/helpers/driverWorkload";
 import {useShareRouteMutation} from "@/mutations/booking";
 import {useBooking} from "@/queries/bookingQueries";
 import {
@@ -253,7 +256,7 @@ export default function ViewOnMap() {
   const driverQueueLabel =
     booking.bookingType?.type === "pooling" || booking.isPriority
       ? null
-      : describeDriverQueue(booking.driverQueue);
+      : describeDriverQueue(booking.driverQueue, booking.status);
 
   return (
     <SafeAreaView
@@ -296,7 +299,8 @@ export default function ViewOnMap() {
             <Text className="text-lg font-semibold">
               {booking.status === "need_continuance"
                 ? "Finding a replacement"
-                : booking.driverQueue?.waitingForPriority
+                : booking.driverQueue?.waitingForPriority ||
+                    isOtherBookingFirst(booking.driverQueue)
                   ? "Finishing another delivery"
                   : booking.handoverPending
                     ? "Collecting your package"

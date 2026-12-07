@@ -39,6 +39,14 @@ const TONE_STYLES: Record<
     icon: "#C2410C",
     iconName: "flash-outline",
   },
+  heading: {
+    bg: "bg-sky-50",
+    pill: "bg-sky-100",
+    text: "text-sky-800",
+    subtext: "text-sky-700",
+    icon: "#0369A1",
+    iconName: "navigate-outline",
+  },
 };
 
 /**
