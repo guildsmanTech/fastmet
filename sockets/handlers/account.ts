@@ -5,6 +5,7 @@ import {
   DEVICE_BANNED_ROUTE,
 } from "@/constants/routes";
 import { performLogout, signOutUnlinkedDevice } from "@/lib/axios";
+import { useAppStore } from "@/store/useAppStore";
 import { Socket } from "socket.io-client";
 
 type ForceLogoutPayload = {
@@ -25,7 +26,9 @@ export const forceLogout = (socket: Socket) => {
   const handler = (payload: ForceLogoutPayload = {}) => {
     switch (payload.code) {
       case "account_banned":
-        void performLogout(accountBannedRoute(payload));
+        void performLogout(
+          accountBannedRoute(payload, useAppStore.getState().phoneNumber),
+        );
         return;
       case "account_suspended":
         void performLogout(accountSuspendedRoute(payload));

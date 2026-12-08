@@ -2,7 +2,7 @@ import { SUPPORT_EMAIL } from "@/utils/constants";
 import { Ionicons } from "@expo/vector-icons";
 import * as Clipboard from "expo-clipboard";
 import { ReactNode, useState } from "react";
-import { Pressable, Text, View } from "react-native";
+import { Pressable, ScrollView, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 export interface RestrictedAction {
@@ -78,7 +78,12 @@ export default function RestrictedScreen({
 
   return (
     <SafeAreaView className="flex-1 bg-white">
-      <View className="flex-1 px-6 pt-10">
+      {/* Scrolls when a long reason or an appeal note fills a small screen. */}
+      <ScrollView
+        className="flex-1"
+        contentContainerClassName="px-6 pt-10 pb-6"
+        showsVerticalScrollIndicator={false}
+      >
         <View className="items-center mb-6">
           <View
             className={`justify-center items-center mb-4 w-20 h-20 rounded-full ${iconBgClass}`}
@@ -153,7 +158,7 @@ export default function RestrictedScreen({
             </Pressable>
           );
         })}
-      </View>
+      </ScrollView>
     </SafeAreaView>
   );
 }

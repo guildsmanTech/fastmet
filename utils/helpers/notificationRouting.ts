@@ -1,6 +1,7 @@
 import {getBookingOffers} from "@/api/book";
 import {queryClient} from "@/lib/queryClient";
 import {PENDING_REPORTS_AGAINST_ME_KEY} from "@/queries/reportQueries";
+import {useAppStore} from "@/store/useAppStore";
 import {pushOnce} from "@/utils/helpers/navigation";
 import {openChat} from "@/utils/helpers/openChat";
 import {isAxiosError} from "axios";
@@ -187,6 +188,20 @@ export function handleNotificationEntry(
         }
       }, 0);
     }
+    return;
+  }
+
+  // Ban decisions go to a signed-out phone and aren't stored notifications.
+  // Sign-in shows the ban screen (with the appeal result) or lets them in.
+  if (type === "ban_appeal_denied" || type === "account_ban_lifted") {
+    if (useAppStore.getState().token) return;
+    setTimeout(() => {
+      try {
+        router.replace("/(auth)/auth");
+      } catch {
+        // navigation not ready — ignore
+      }
+    }, 0);
     return;
   }
 

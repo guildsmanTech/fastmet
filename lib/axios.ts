@@ -175,7 +175,9 @@ export const ensureFreshToken = (): Promise<string> => {
       const {status, data} = error.response;
 
       if (status === 403 && data?.accountBanned) {
-        await performLogout(accountBannedRoute(data));
+        await performLogout(
+          accountBannedRoute(data, useAppStore.getState().phoneNumber),
+        );
         return never<string>();
       }
 
@@ -245,7 +247,9 @@ api.interceptors.response.use(
 
     // Account ban outranks a device ban (the server sends it first too).
     if (status === 403 && data?.accountBanned) {
-      await performLogout(accountBannedRoute(data));
+      await performLogout(
+        accountBannedRoute(data, useAppStore.getState().phoneNumber),
+      );
       return never();
     }
 
