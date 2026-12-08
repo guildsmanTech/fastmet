@@ -170,7 +170,7 @@ export function handleNotificationEntry(
     }
     return;
   }
-  if (target === "reportDetail" || type === "report" || type === "report_reply") {
+  if (target === "reportDetail" || type === "report" || type === "report_reply" || type === "report_resolution") {
     const reportId = reportIdFrom(data);
     if (reportId) navigateToReportDetail(reportId);
     return;

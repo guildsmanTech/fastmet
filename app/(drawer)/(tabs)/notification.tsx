@@ -138,7 +138,10 @@ const NotificationCard = ({ item }: { item: Notification }) => {
   const {mutate: markAsRead} = useMarkNotificationAsRead();
   const reportId = item.data?.reportId as string | undefined;
   const isReport =
-    (item.type === "report" || item.type === "report_reply") && !!reportId;
+    (item.type === "report" ||
+      item.type === "report_reply" ||
+      item.type === "report_resolution") &&
+    !!reportId;
 
   return (
     <Pressable

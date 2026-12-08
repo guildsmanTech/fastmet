@@ -3,7 +3,7 @@ import {
   usePendingReportsAgainstMeCount,
   useReports,
 } from "@/queries/reportQueries";
-import {Report} from "@/types/report";
+import {Report, ReportPenalty} from "@/types/report";
 import {Ionicons} from "@expo/vector-icons";
 import {useQueryClient} from "@tanstack/react-query";
 import {Image} from "expo-image";
@@ -167,7 +167,8 @@ function ReportCard({report}: {report: Report}) {
   const bookingRef =
     typeof report.bookingId === "object" ? report.bookingId.bookingRef : "N/A";
 
-  const penaltyLabel: Record<NonNullable<Report["penaltyApplied"]>, string> = {
+  // Your own penalty only (see ReportResolution).
+  const penaltyLabel: Record<ReportPenalty, string> = {
     none: "No action",
     warning: "Warning issued",
     suspension: "Suspended",
@@ -262,12 +263,12 @@ function ReportCard({report}: {report: Report}) {
         </Text>
 
         <View className="flex-row items-center gap-3">
-          {report.penaltyApplied && report.penaltyApplied !== "none" && (
+          {report.resolution && report.resolution.penalty !== "none" && (
             <View className="flex-row items-center gap-1">
               <Ionicons name="shield-outline" size={13} color="#DC2626" />
 
               <Text className="text-xs font-medium text-red-600">
-                {penaltyLabel[report.penaltyApplied]}
+                {penaltyLabel[report.resolution.penalty]}
               </Text>
             </View>
           )}

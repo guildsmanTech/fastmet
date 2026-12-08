@@ -4,6 +4,7 @@ import {Booking} from "@/types/book";
 import {ReportSubmission} from "@/types/report";
 import {useMutation} from "@tanstack/react-query";
 import {AxiosError} from "axios";
+import {Alert} from "react-native";
 import Toast from "react-native-toast-message";
 
 export const useSubmitReportMutation = () =>
@@ -58,19 +59,31 @@ export const useSubmitReportMutation = () =>
         text2: "Your report has been filed successfully",
       });
     },
-    onError: (error: AxiosError<{message?: string}>) => {
+    onError: (error: AxiosError<{message?: string; code?: string}>) => {
+      const data = error.response?.data;
+      // One report per booking: someone reported it meanwhile. Reload the
+      // list so the form shows where the booking stands (reply or closed).
+      if (data?.code) {
+        void queryClient.invalidateQueries({queryKey: ["eligibleBookings"]});
+      }
+      if (data?.code === "REPLY_INSTEAD") {
+        Alert.alert(
+          "The driver reported this booking",
+          "Send what you wrote as your reply to their report. Your text and photos are still here.",
+        );
+        return;
+      }
       Toast.show({
         type: "error",
         text1: "Failed to submit report",
-        text2: error.response?.data?.message || "Please try again",
+        text2: data?.message || "Please try again",
       });
     },
   });
 
 export const useReplyToReportMutation = () => {
   return useMutation({
-    mutationFn: ({id, message}: {id: string; message: string}) =>
-      reportAPI.reply(id, message),
+    mutationFn: reportAPI.reply,
     onSuccess: (_, variables) => {
       Toast.show({
         type: "success",
@@ -79,6 +92,8 @@ export const useReplyToReportMutation = () => {
       });
       queryClient.invalidateQueries({queryKey: ["reports"]});
       queryClient.invalidateQueries({queryKey: ["report", variables.id]});
+      queryClient.invalidateQueries({queryKey: ["eligibleBookings"]});
+      queryClient.invalidateQueries({queryKey: ["userBookings"]});
     },
     onError: (error: any) => {
       const message = error.response?.data?.message || "Failed to submit reply";

@@ -457,6 +457,15 @@ export const NotificationContent = ({
           subtitle="Open the report to read the full conversation."
         />
       );
+    case NOTIFICATION_TYPES.report_resolution:
+      return (
+        <StatusBanner
+          icon="shield-checkmark"
+          color={color}
+          title="A report was reviewed"
+          subtitle="Open the report to see the decision."
+        />
+      );
     default:
       return <DefaultContent data={data} />;
   }
