@@ -1,3 +1,4 @@
+import {LAUNCH_PENDING_CODE, LAUNCH_STATUS_QUERY_KEY} from "@/api/launch";
 import {PICKUP_AREA_CODE} from "@/api/serviceAreas";
 import AutoAcceptToggle from "@/components/AutoAcceptToggle";
 import DarkStatusBar from "@/components/DarkStatusBar";
@@ -633,6 +634,14 @@ export default function PaymentMethod() {
           visibilityTime: 5000,
         });
         return;
+      }
+
+      // Not launched yet (or the admin moved the date): refresh the status so
+      // the Next button on the book screen shows the launch modal.
+      if (data.code === LAUNCH_PENDING_CODE) {
+        void queryClient.invalidateQueries({
+          queryKey: [LAUNCH_STATUS_QUERY_KEY],
+        });
       }
 
       if (data.approvalStatus) {
