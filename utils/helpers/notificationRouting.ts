@@ -3,6 +3,7 @@ import {queryClient} from "@/lib/queryClient";
 import {PENDING_REPORTS_AGAINST_ME_KEY} from "@/queries/reportQueries";
 import {pushOnce} from "@/utils/helpers/navigation";
 import {openChat} from "@/utils/helpers/openChat";
+import {PUSH_ANNOUNCEMENT_TYPE} from "@/utils/helpers/pushAnnouncement";
 import {isAxiosError} from "axios";
 import {router, type Href} from "expo-router";
 import Toast from "react-native-toast-message";
@@ -128,6 +129,9 @@ export function handleNotificationEntry(
   const target = data.target as string | undefined;
 
   const type = data.type as string | undefined;
+
+  // Admin push announcement: PushAnnouncementViewer shows it (pushAnnouncement.ts).
+  if (type === PUSH_ANNOUNCEMENT_TYPE) return;
 
   // Driver offer notification → the search, or wherever the booking is now
   if (target === "searchingDriver") {
