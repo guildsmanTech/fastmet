@@ -40,6 +40,7 @@ import {
   tipUpdated,
   autoAcceptUpdated,
   driverAssignedRefresh,
+  bookingHoldRefresh,
 } from "../handlers/booking";
 import {forceLogout} from "../handlers/account";
 import {serviceAreasUpdated} from "../handlers/serviceAreas";
@@ -214,6 +215,7 @@ export default function SocketProvider({
     const cleanupTipUpdated = tipUpdated(socket);
     const cleanupAutoAcceptUpdated = autoAcceptUpdated(socket);
     const cleanupDriverAssignedRefresh = driverAssignedRefresh(socket);
+    const cleanupBookingHoldRefresh = bookingHoldRefresh(socket);
     const cleanupServiceAreasUpdated = serviceAreasUpdated(socket);
 
     return () => {
@@ -246,6 +248,7 @@ export default function SocketProvider({
       cleanupTipUpdated();
       cleanupAutoAcceptUpdated();
       cleanupDriverAssignedRefresh();
+      cleanupBookingHoldRefresh();
       cleanupServiceAreasUpdated();
       socket.disconnect();
     };

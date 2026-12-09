@@ -884,6 +884,22 @@ export const driverAssignedRefresh = (socket: Socket) => {
   };
 };
 
+/**
+ * Support held a booking to verify it, or cleared it: the Request tab card
+ * switches between "Verifying your booking" and the normal search.
+ */
+const BOOKING_HOLD_EVENTS = ["bookingOnHold", "bookingHoldCleared"] as const;
+
+export const bookingHoldRefresh = (socket: Socket) => {
+  const handler = () => {
+    queryClient.invalidateQueries({queryKey: ["userBookings", "pending"], exact: false});
+  };
+  for (const event of BOOKING_HOLD_EVENTS) socket.on(event, handler);
+  return () => {
+    for (const event of BOOKING_HOLD_EVENTS) socket.off(event, handler);
+  };
+};
+
 export const continuanceCancelledClient = (socket: Socket) => {
   const handler = (payload: {bookingId: string; reason: "driver" | "timeout"}) => {
     queryClient.invalidateQueries({queryKey: ["userBookings", "active"]});

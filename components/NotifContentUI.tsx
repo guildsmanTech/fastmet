@@ -415,6 +415,12 @@ export const NotificationContent = ({
         "Cancelled by FastMet support",
         "Contact support if you have questions about this booking.",
       );
+    case NOTIFICATION_TYPES.booking_verification_expired:
+      return notice(
+        "shield-checkmark",
+        "We couldn't confirm your booking in time",
+        "You weren't charged, and any voucher you used is available again. Please book again or contact support.",
+      );
     case NOTIFICATION_TYPES.booking_cancelled_driver_unavailable:
       return notice(
         "alert-circle",
