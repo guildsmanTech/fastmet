@@ -7,6 +7,7 @@ import {formatPHNumber} from "@/utils/helpers/format";
 import {pushOnce} from "@/utils/helpers/navigation";
 import {Ionicons} from "@expo/vector-icons";
 import {Image} from "expo-image";
+import type {Href} from "expo-router";
 import React, {useState} from "react";
 import {Pressable, ScrollView, Text, View} from "react-native";
 
@@ -25,6 +26,11 @@ export default function MyProfile() {
       icon: "person",
       label: "Edit Profile",
       onPress: () => pushOnce("/(drawer)/profile/editProfile"),
+    },
+    {
+      icon: "star",
+      label: "My Rating",
+      onPress: () => pushOnce("/(drawer)/profile/myRating" as Href),
     },
     {
       icon: "settings",

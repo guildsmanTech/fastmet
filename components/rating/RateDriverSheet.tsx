@@ -33,8 +33,8 @@ const STAR_LABELS = ["", "Very bad", "Bad", "Okay", "Good", "Excellent"];
 /**
  * Rate the driver of a completed booking: stars, then chips (required for
  * 1–3 stars, so a low rating always says what the driver did), then an
- * optional comment only FastMet sees. Mount with `key={bookingId}` so each
- * booking starts empty.
+ * optional comment only FastMet sees. Starts at 5 stars. Mount with
+ * `key={bookingId}` so each booking starts fresh.
  */
 export default function RateDriverSheet({
   visible,
@@ -44,7 +44,7 @@ export default function RateDriverSheet({
   onPressReport,
 }: Props) {
   const insets = useSafeAreaInsets();
-  const [stars, setStars] = useState(0);
+  const [stars, setStars] = useState(5);
   const [reasons, setReasons] = useState<string[]>([]);
   const [comment, setComment] = useState("");
   const {mutate, isPending, error, reset} = useRateDriverMutation();

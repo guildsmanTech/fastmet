@@ -27,6 +27,15 @@ export default function ProfileLayout() {
           ),
         }}
       />
+      <Stack.Screen
+        name="myRating"
+        options={{
+          title: "My Rating",
+          headerTitle: ({ children }) => (
+            <HeaderProfile title={children} fallbackHref="/(drawer)/profile" />
+          ),
+        }}
+      />
     </Stack>
   );
 }
