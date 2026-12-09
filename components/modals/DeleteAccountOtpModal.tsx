@@ -17,7 +17,7 @@ import {
 } from "react-native";
 
 const OTP_VALIDITY_SECONDS = 300;
-const RESEND_COOLDOWN_SECONDS = 60;
+const RESEND_COOLDOWN_SECONDS = 300;
 
 type Props = {
   isOpen: boolean;

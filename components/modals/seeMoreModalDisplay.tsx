@@ -33,6 +33,7 @@ import {
   SelectedServices,
 } from "../BookingSeeMoreInfo";
 import BookingReportAction from "../BookingReportAction";
+import BookingHelpButton from "../support/BookingHelpButton";
 import DriverPhotoPair from "../DriverPhotoPair";
 import ImageViewer from "../ImageViewer";
 import PlateNumberText from "../PlateNumberText";
@@ -392,6 +393,12 @@ export default function SeeMoreModalDisplay({
               </Text>
             </Pressable>
           )}
+
+          <BookingHelpButton
+            bookingId={data._id}
+            bookingRef={data.bookingRef}
+            onBeforeOpen={onClose}
+          />
         </ScrollView>
       </View>
       <ImageViewer

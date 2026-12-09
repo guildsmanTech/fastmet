@@ -1,12 +1,18 @@
 import {getActiveRejection} from "@/api/profile";
-import RestrictedScreen from "@/components/RestrictedScreen";
+import RestrictedScreen, {RestrictedAction} from "@/components/RestrictedScreen";
+import {useAuth} from "@/hooks/useAuth";
+import {useSupportSummary} from "@/queries/supportQueries";
 import {SUPPORT_EMAIL} from "@/utils/constants";
+import {openSupportChat} from "@/utils/helpers/openSupportChat";
 import {router} from "expo-router";
 import React, {useEffect, useState} from "react";
 import {Alert, Linking} from "react-native";
 
 export default function VerificationRejectedScreen() {
   const [adminNote, setAdminNote] = useState<string | undefined>();
+  const {isLoggedIn} = useAuth();
+  // Rejected clients past the profile step can ask support in the app.
+  const {data: support} = useSupportSummary(isLoggedIn);
 
   useEffect(() => {
     getActiveRejection()
@@ -31,11 +37,21 @@ export default function VerificationRejectedScreen() {
       infoBoxText="If you believe this is a mistake, please contact our support team."
       infoBoxVariant="error"
       actions={[
+        ...(support?.eligible
+          ? [
+              {
+                label: "Chat with Support",
+                icon: "chatbubbles-outline",
+                onPress: () => openSupportChat(),
+                variant: "filled",
+              } satisfies RestrictedAction,
+            ]
+          : []),
         {
           label: "Email Support",
           icon: "mail-outline",
           onPress: handleEmail,
-          variant: "filled",
+          variant: support?.eligible ? "ghost" : "filled",
         },
         {
           label: "Back to home",

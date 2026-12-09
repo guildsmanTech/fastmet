@@ -50,6 +50,8 @@ interface ScanDriverQrModalProps {
   onConfirm: (qr: string) => void;
   /** The parent is assigning the driver; keeps the card up with a spinner. */
   confirming?: boolean;
+  /** Shown on the confirm card above "Book {driver}" (e.g. the waiting fee). */
+  notice?: React.ReactNode;
 }
 
 /**
@@ -62,6 +64,7 @@ export default function ScanDriverQrModal({
   onClose,
   onConfirm,
   confirming = false,
+  notice,
 }: ScanDriverQrModalProps) {
   const inset = useSafeAreaInsets();
   const [permission, requestPermission, getPermission] = useCameraPermissions();
@@ -323,6 +326,8 @@ export default function ScanDriverQrModal({
                   </Text>
                 </View>
               )}
+
+              {eligible && notice ? <View className="mt-3">{notice}</View> : null}
 
               <View className="flex-row gap-3 mt-6">
                 <Pressable

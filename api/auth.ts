@@ -5,6 +5,10 @@ export type AuthMetaResponse = {
   success: boolean;
   registrationStep: number;
   approvalStatus: ApprovalStatus;
+  // Admins can change these (support request). Missing on older servers.
+  fullName?: string | null;
+  gender?: "male" | "female" | null;
+  profilePictureUrl?: string | null;
 };
 
 export const fetchAuthMeta = async (): Promise<AuthMetaResponse> => {

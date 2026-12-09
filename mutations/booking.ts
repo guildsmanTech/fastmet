@@ -1,4 +1,9 @@
-import { createShareLink, rateDriver, rescheduleBooking } from "@/api/book";
+import {
+  createShareLink,
+  rateDriver,
+  type RateDriverBody,
+  rescheduleBooking,
+} from "@/api/book";
 import api from "@/lib/axios";
 import { queryClient } from "@/lib/queryClient";
 import { useMutation } from "@tanstack/react-query";
@@ -47,37 +52,53 @@ export const useShareRouteMutation = () =>
     },
   });
 
-interface RateDriverParams {
-  bookingId: string;
-  rating: number;
+type RateDriverParams = RateDriverBody & { bookingId: string };
+
+/** Puts the customer's stars on the cached booking so the card updates now. */
+function setCachedDriverRating(bookingId: string, stars: number) {
+  queryClient.setQueriesData(
+    { queryKey: ["userBookings", "completed"] },
+    (old: any) =>
+      old?.pages
+        ? {
+            ...old,
+            pages: old.pages.map((page: any) => ({
+              ...page,
+              bookings: (page.bookings ?? []).map((b: any) =>
+                b._id === bookingId ? { ...b, driverRating: stars } : b,
+              ),
+            })),
+          }
+        : old,
+  );
+  queryClient.setQueryData(["userBooking", bookingId], (old: any) =>
+    old ? { ...old, driverRating: stars } : old,
+  );
 }
 
-interface RateDriverResponse {
-  message: string;
-  driverRating: {
-    average: number;
-    count: number;
-  };
-}
-
+/**
+ * Errors are shown inside the rating sheet (a toast would sit behind it), so
+ * this only toasts on success, after the sheet closes.
+ */
 export const useRateDriverMutation = () =>
   useMutation<
-    RateDriverResponse,
+    { success: boolean; message: string },
     AxiosError<{ message: string }>,
-    { bookingId: string; rating: number }
+    RateDriverParams
   >({
-    mutationFn: ({ bookingId, rating }: RateDriverParams) =>
-      rateDriver(bookingId, rating),
-    onSuccess: () => {
+    mutationFn: ({ bookingId, ...body }) => rateDriver(bookingId, body),
+    onSuccess: (_data, { bookingId, rating }) => {
+      setCachedDriverRating(bookingId, rating);
       queryClient.invalidateQueries({
         queryKey: ["userBookings", "completed"],
         exact: false,
       });
+      queryClient.invalidateQueries({ queryKey: ["userBooking", bookingId] });
 
       Toast.show({
         type: "success",
-        text1: "Driver rated successfully!",
-        text2: "Thank you for your feedback",
+        text1: "Thanks for rating your driver",
+        text2: "Your rating is anonymous",
         position: "top",
         visibilityTime: 3000,
         swipeable: true,
@@ -85,17 +106,13 @@ export const useRateDriverMutation = () =>
       });
     },
     onError: (error) => {
-      console.error("Error rating driver:", error);
-
-      Toast.show({
-        type: "error",
-        text1: "Failed to rate driver",
-        text2: error.response?.data?.message || "Please try again",
-        position: "top",
-        visibilityTime: 3000,
-        swipeable: true,
-        topOffset: TOAST_TOP_OFFSET,
-      });
+      // "Already rated": refresh so the card stops offering it.
+      if (error.response?.status === 400) {
+        queryClient.invalidateQueries({
+          queryKey: ["userBookings", "completed"],
+          exact: false,
+        });
+      }
     },
   });
 

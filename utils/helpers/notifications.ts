@@ -27,6 +27,11 @@ export async function dismissNotificationsWhere(
   }
 }
 
+/** FastMet Support replies (the chat was opened). */
+export function dismissSupportNotifications() {
+  return dismissNotificationsWhere((data) => data.type === "support_message");
+}
+
 export function dismissChatNotifications(conversationId: string) {
   return dismissNotificationsWhere(
     (data) =>

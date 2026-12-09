@@ -5,6 +5,7 @@ import { router } from "expo-router";
 import { Pressable, Text, View } from "react-native";
 import Toast from "react-native-toast-message";
 import { openChat } from "@/utils/helpers/openChat";
+import { openSupportChat } from "@/utils/helpers/openSupportChat";
 
 export { iosToastTopOffset } from "./toastOffset";
 
@@ -83,6 +84,37 @@ export const toastConfig = {
       </View>
 
       {/* Unread indicator */}
+      <View className="ml-3">
+        <View className="w-2.5 h-2.5 rounded-full bg-lightPrimary" />
+      </View>
+    </Pressable>
+  ),
+  supportMessage: ({ text1, text2 }: any) => (
+    <Pressable
+      onPress={() => {
+        Toast.hide();
+        openSupportChat();
+      }}
+      className="mx-4 mb-2 rounded-2xl bg-white px-4 py-3 flex-row items-center shadow-md active:opacity-80"
+      accessibilityRole="button"
+      accessibilityLabel="Open FastMet Support chat"
+    >
+      <Image
+        source={require("@/assets/fastmet/icon.png")}
+        contentFit="cover"
+        style={{ width: 48, height: 48, borderRadius: 24 }}
+      />
+      <View className="flex-1 ml-4">
+        <Text
+          className="font-semibold text-gray-900 text-[15px]"
+          numberOfLines={1}
+        >
+          {text1}
+        </Text>
+        <Text className="text-gray-500 text-[13px] mt-0.5" numberOfLines={2}>
+          {text2}
+        </Text>
+      </View>
       <View className="ml-3">
         <View className="w-2.5 h-2.5 rounded-full bg-lightPrimary" />
       </View>

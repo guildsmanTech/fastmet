@@ -30,7 +30,9 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import Toast from "react-native-toast-message";
 import {TOAST_TOP_OFFSET} from "@/config/toastOffset";
 
-export const RESEND_TIMEOUT_SECONDS = 60;
+// Matches the code's 5-minute validity: "Resend" opens when the code expires.
+// The backend still allows 3 sends per 10 minutes.
+export const RESEND_TIMEOUT_SECONDS = 300;
 export const RESEND_KEY = "resend_available_at";
 const OTP_VALIDITY_SECONDS = 300;
 

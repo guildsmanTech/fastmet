@@ -49,6 +49,13 @@ export default function RootScreenLayout() {
         }}
       />
       <Stack.Screen
+        name="support-chat"
+        options={{
+          title: "FastMet Support",
+          headerShown: false,
+        }}
+      />
+      <Stack.Screen
         name="announcements"
         options={{
           title: "Announcement",

@@ -1,6 +1,7 @@
 import {fetchAuthMeta} from "@/api/auth";
 import {useAuth} from "@/hooks/useAuth";
 import {useAppStore} from "@/store/useAppStore";
+import {profilePatch} from "@/utils/helpers/profileSync";
 import {useEffect} from "react";
 import {AppState} from "react-native";
 
@@ -12,6 +13,8 @@ async function syncAuthMeta(isCancelled: () => boolean = () => false) {
     useAppStore.getState().setAuthData({
       registrationStep: meta.registrationStep,
       approvalStatus: meta.approvalStatus,
+      // Picks up a name/gender/photo change made by an admin.
+      ...profilePatch(meta),
     });
   } catch {
     // Keep persisted values until a later successful sync / login.

@@ -4,6 +4,7 @@ import {PENDING_REPORTS_AGAINST_ME_KEY} from "@/queries/reportQueries";
 import {useAppStore} from "@/store/useAppStore";
 import {pushOnce} from "@/utils/helpers/navigation";
 import {openChat} from "@/utils/helpers/openChat";
+import {openSupportChat} from "@/utils/helpers/openSupportChat";
 import {PUSH_ANNOUNCEMENT_TYPE} from "@/utils/helpers/pushAnnouncement";
 import {isAxiosError} from "axios";
 import {router, type Href} from "expo-router";
@@ -93,6 +94,7 @@ async function openOfferedBooking(
  *   search while it's running, otherwise the booking's live map or the
  *   request list
  * - "chat": Navigate to the conversation
+ * - "supportChat": Open the FastMet Support chat
  * - "reportDetail": Navigate to a filed or received report
  * - default: Navigate to generic notification viewer
  */
@@ -179,6 +181,17 @@ export function handleNotificationEntry(
   if (target === "reportDetail" || type === "report" || type === "report_reply" || type === "report_resolution") {
     const reportId = reportIdFrom(data);
     if (reportId) navigateToReportDetail(reportId);
+    return;
+  }
+
+  if (target === "supportChat") {
+    setTimeout(() => {
+      try {
+        openSupportChat();
+      } catch {
+        // navigation not ready — ignore
+      }
+    }, 0);
     return;
   }
 

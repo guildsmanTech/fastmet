@@ -2,6 +2,7 @@ import {LAUNCH_PENDING_CODE, LAUNCH_STATUS_QUERY_KEY} from "@/api/launch";
 import {PICKUP_AREA_CODE} from "@/api/serviceAreas";
 import AutoAcceptToggle from "@/components/AutoAcceptToggle";
 import DarkStatusBar from "@/components/DarkStatusBar";
+import ConfirmBookingModal from "@/components/modals/ConfirmBookingModal";
 import ScanDriverQrModal from "@/components/qr/ScanDriverQrModal";
 import VoucherPickerModal from "@/components/voucher/VoucherPickerModal";
 import WaitingFeeNotice from "@/components/WaitingFeeNotice";
@@ -26,7 +27,10 @@ import {
   waitForSocketConnection,
 } from "@/utils/helpers/socketConnection";
 import {formatCurrency} from "@/utils/helpers/voucher";
-import {sameWaitingFeeTerms} from "@/utils/helpers/waitingFee";
+import {
+  isValidWaitingFeeTerms,
+  sameWaitingFeeTerms,
+} from "@/utils/helpers/waitingFee";
 import {Ionicons} from "@expo/vector-icons";
 import {InfiniteData} from "@tanstack/react-query";
 import {Image} from "expo-image";
@@ -149,6 +153,19 @@ export default function PaymentMethod() {
     void handleBookNow(driverQr);
   };
 
+  // Book Now first shows the amount and waiting fee terms to confirm.
+  const [confirmOpen, setConfirmOpen] = useState(false);
+
+  const openConfirm = () => {
+    if (isSubmittingRef.current || loading) return;
+    setConfirmOpen(true);
+  };
+
+  const handleBookingConfirmed = () => {
+    setConfirmOpen(false);
+    void handleBookNow();
+  };
+
   const handleBookNow = async (driverQr?: string) => {
     // Immediate protection against rapid clicks (ref is synchronous, no render delay)
     if (isSubmittingRef.current || loading) {
@@ -255,7 +272,7 @@ export default function PaymentMethod() {
           isSubmittingRef.current = false;
           Alert.alert(
             "Waiting fee updated",
-            `Please review the waiting fee note before booking. ${driverQr ? "Scan the driver's QR again to confirm." : "Tap Book Now to confirm."}`,
+            `Please review the new waiting fee before booking. ${driverQr ? "Scan the driver's QR again to see it." : "Tap Book Now to see it."}`,
           );
           return;
         }
@@ -899,17 +916,6 @@ export default function PaymentMethod() {
           paddingBottom: insets.bottom + 10,
         }}
       >
-        {(routeData.surgeFee ?? 0) > 0 && (
-          <View className="flex-row items-center gap-2 px-3 py-2 mb-1 rounded-lg bg-orange-50">
-            <Ionicons name="trending-up-outline" size={16} color="#ED8718" />
-            <Text className="flex-1 text-xs text-darkPrimary">
-              Prices are a bit higher right now due to high demand.
-            </Text>
-          </View>
-        )}
-
-        <WaitingFeeNotice terms={waitingFeeTerms} paidBy={paidBy} />
-
         {/* Fare Breakdown */}
         {routeData.basePrice > 0 && (
           <View className="flex-row items-center justify-between">
@@ -951,11 +957,15 @@ export default function PaymentMethod() {
           </View>
         )}
 
+        {/* Gray like the other rows; the icon quietly marks the surge. */}
         {(routeData.surgeFee ?? 0) > 0 && (
           <View className="flex-row items-center justify-between">
-            <Text className="text-xs font-semibold text-gray-500">
-              High Demand Fee
-            </Text>
+            <View className="flex-row items-center gap-1">
+              <Ionicons name="trending-up" size={14} color="#ED8718" />
+              <Text className="text-xs font-semibold text-gray-500">
+                High Demand Fee
+              </Text>
+            </View>
             <Text className="text-xs font-semibold text-gray-500">
               Php {(routeData.surgeFee ?? 0).toFixed(2)}
             </Text>
@@ -1017,7 +1027,7 @@ export default function PaymentMethod() {
           )}
           <Pressable
             className={`flex-1 py-3 rounded-md bg-lightPrimary ${loading ? "opacity-50" : "active:bg-darkPrimary"}`}
-            onPress={() => void handleBookNow()}
+            onPress={openConfirm}
             disabled={loading}
           >
             <Text className="text-lg font-bold text-center text-white">
@@ -1032,6 +1042,21 @@ export default function PaymentMethod() {
         previewInput={qrPreviewInput}
         onClose={() => setQrScannerOpen(false)}
         onConfirm={handleQrConfirmed}
+        notice={
+          isValidWaitingFeeTerms(waitingFeeTerms) ? (
+            <WaitingFeeNotice terms={waitingFeeTerms} paidBy={paidBy} />
+          ) : undefined
+        }
+      />
+
+      <ConfirmBookingModal
+        visible={confirmOpen}
+        amountToPay={selectedVoucher?.netAmount ?? routeData.totalPrice}
+        paymentMethod={paymentMethod}
+        waitingFeeTerms={waitingFeeTerms}
+        paidBy={paidBy}
+        onClose={() => setConfirmOpen(false)}
+        onConfirm={handleBookingConfirmed}
       />
 
       {/* Voucher Picker Modal */}

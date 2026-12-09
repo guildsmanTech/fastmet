@@ -4,6 +4,7 @@ import {
   savePushTokenToBackend,
   shouldPromptForNotificationPermission,
 } from "@/hooks/pushToken";
+import {refreshSupportSummary} from "@/queries/supportQueries";
 import {handleNotificationEntry} from "@/utils/helpers/notificationRouting";
 import * as Notifications from "expo-notifications";
 import {useEffect, useRef, useState} from "react";
@@ -105,6 +106,10 @@ export function usePushNotifications() {
     notificationListener.current =
       Notifications.addNotificationReceivedListener((notification) => {
         setNotification(notification);
+        // A FastMet Support reply: refresh the floating button's badge.
+        if (notification.request.content.data?.type === "support_message") {
+          refreshSupportSummary();
+        }
       });
 
     responseListener.current =

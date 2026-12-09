@@ -15,7 +15,7 @@ const KEYS_TO_CLEAR = [
   "fastmet-client-storage.auth",
   "fastmet-client-storage.data",
   "resend_available_at", // RESEND_KEY, app/(auth)/otp.tsx
-  "recent_places", // RECENT_PLACE_KEY, components/modals/mapSearchModal.tsx
+  "recent_places", // RECENT_PLACE_KEY, utils/helpers/recentPlaceStorage.ts
   "push_registration", // PUSH_REGISTRATION_KEY, utils/helpers/pushRegistration.ts
   "notification_permission_asked", // NOTIFICATION_PERMISSION_KEY, hooks/pushToken.ts
 ];

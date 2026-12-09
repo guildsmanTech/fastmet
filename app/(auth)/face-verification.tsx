@@ -3,7 +3,10 @@ import {
   startFaceVerification,
 } from "@/api/faceVerification";
 import {fetchAuthMeta} from "@/api/auth";
+import {useAuth} from "@/hooks/useAuth";
 import {useAuthGuard} from "@/hooks/useAuthGuard";
+import {useSupportSummary} from "@/queries/supportQueries";
+import {openSupportChat} from "@/utils/helpers/openSupportChat";
 import {useAppStore} from "@/store/useAppStore";
 import {Ionicons} from "@expo/vector-icons";
 import {router} from "expo-router";
@@ -135,6 +138,9 @@ async function ensureCameraPermission(): Promise<boolean> {
 
 export default function FaceVerification() {
   const {isAuthenticated} = useAuthGuard();
+  // Stuck on the scan? Clients past the profile step can ask support.
+  const {isLoggedIn} = useAuth();
+  const {data: support} = useSupportSummary(isLoggedIn);
   const [phase, setPhase] = useState<Phase>({name: "intro"});
   const [starting, setStarting] = useState(false);
 
@@ -497,7 +503,19 @@ export default function FaceVerification() {
         <Text className="flex-1 text-lg font-semibold text-center text-gray-900">
           Face Verification
         </Text>
-        <View className="w-10" />
+        {support?.eligible ? (
+          <Pressable
+            onPress={() => openSupportChat()}
+            hitSlop={12}
+            className="items-center justify-center w-10 h-10 bg-orange-50 rounded-full active:bg-orange-100"
+            accessibilityRole="button"
+            accessibilityLabel="Need help? Chat with FastMet Support"
+          >
+            <Ionicons name="headset-outline" size={20} color="#ED8718" />
+          </Pressable>
+        ) : (
+          <View className="w-10" />
+        )}
       </View>
 
       <View className="flex-1 gap-6 px-6 pt-4">

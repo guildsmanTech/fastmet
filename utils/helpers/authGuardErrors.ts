@@ -79,7 +79,7 @@ export function handleSendOtpError(
     Alert.alert(
       "Too Many Requests",
       errorMessage ??
-        "Too many OTP requests. Please wait a minute and try again.",
+        "Too many code requests. Please try again later.",
     );
     return true;
   }
