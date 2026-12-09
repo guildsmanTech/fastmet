@@ -237,10 +237,20 @@ export type Booking = {
   tipUpdatedAt?: string | null;
   /** The first driver to offer gets the booking. */
   autoAccept?: boolean;
-  /** Set on completed/cancelled lists when this client already filed a report. */
+  /**
+   * The booking's report (one at most), only on the completed / cancelled
+   * lists: this client's own, or the driver's, which the client can reply to.
+   */
   clientReport?: {
     status: "pending" | "resolved" | "dismissed";
     reportId: string;
+  } | null;
+  driverReport?: {
+    _id: string;
+    reportId: string;
+    categoryLabel: string;
+    status: "pending" | "resolved" | "dismissed";
+    hasReply: boolean;
   } | null;
   /** Pending while assigned driver must confirm a client reschedule. */
   rescheduleConfirmation?: {

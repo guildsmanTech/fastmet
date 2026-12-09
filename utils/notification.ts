@@ -36,6 +36,7 @@ export enum NOTIFICATION_TYPES {
   voucher_released_admin = "voucher_released_admin",
   report = "report",
   report_reply = "report_reply",
+  report_resolution = "report_resolution",
   account_approved = "account_approved",
   account_reinstated = "account_reinstated",
   account_rejected = "account_rejected",
@@ -189,6 +190,12 @@ export const NOTIFICATION_CONFIG: Record<
     icon: "chatbubbles",
     color: "#0284C7", // sky
     label: "Report Reply",
+    action: VIEW_REPORT,
+  },
+  [NOTIFICATION_TYPES.report_resolution]: {
+    icon: "shield-checkmark",
+    color: "#4F46E5", // indigo
+    label: "Report Reviewed",
     action: VIEW_REPORT,
   },
   [NOTIFICATION_TYPES.account_approved]: {

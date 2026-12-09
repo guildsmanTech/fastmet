@@ -1,11 +1,15 @@
 import api from "@/lib/axios";
-import {Booking} from "@/types/book";
-import {Report, ReportReply, ReportSubmission} from "@/types/report";
+import {
+  Report,
+  ReportableBooking,
+  ReportReply,
+  ReportSubmission,
+} from "@/types/report";
 import {UPLOAD_TIMEOUT_MS} from "@/utils/helpers/network";
 
 export const reportAPI = {
   // Get eligible bookings for filing reports
-  getEligibleBookings: async (): Promise<{bookings: Booking[]}> => {
+  getEligibleBookings: async (): Promise<{bookings: ReportableBooking[]}> => {
     const response = await api.get("/reports/eligible-bookings");
     return response.data;
   },
@@ -67,13 +71,25 @@ export const reportAPI = {
     return response.data;
   },
 
-  // Reply to a report
-  reply: async (
-    reportId: string,
-    message: string,
-  ): Promise<{message: string; reply: ReportReply}> => {
-    const response = await api.post(`/reports/${reportId}/reply`, {
-      message,
+  // Reply to a report against this client (once, 1-5 photos)
+  reply: async (data: {
+    id: string;
+    message: string;
+    photoUris: string[];
+  }): Promise<{message: string; reply: ReportReply}> => {
+    const formData = new FormData();
+    formData.append("message", data.message);
+    data.photoUris.forEach((uri, i) => {
+      formData.append("images", {
+        uri,
+        type: "image/jpeg",
+        name: `reply-${i + 1}.jpg`,
+      } as any);
+    });
+
+    const response = await api.post(`/reports/${data.id}/reply`, formData, {
+      headers: {"Content-Type": "multipart/form-data"},
+      timeout: UPLOAD_TIMEOUT_MS,
     });
     return response.data;
   },

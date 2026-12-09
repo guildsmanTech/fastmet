@@ -3,6 +3,7 @@ import {queryClient} from "@/lib/queryClient";
 import {PENDING_REPORTS_AGAINST_ME_KEY} from "@/queries/reportQueries";
 import {pushOnce} from "@/utils/helpers/navigation";
 import {openChat} from "@/utils/helpers/openChat";
+import {PUSH_ANNOUNCEMENT_TYPE} from "@/utils/helpers/pushAnnouncement";
 import {isAxiosError} from "axios";
 import {router, type Href} from "expo-router";
 import Toast from "react-native-toast-message";
@@ -129,6 +130,9 @@ export function handleNotificationEntry(
 
   const type = data.type as string | undefined;
 
+  // Admin push announcement: PushAnnouncementViewer shows it (pushAnnouncement.ts).
+  if (type === PUSH_ANNOUNCEMENT_TYPE) return;
+
   // Driver offer notification → the search, or wherever the booking is now
   if (target === "searchingDriver") {
     const bookingId = data.bookingId as string | undefined;
@@ -170,7 +174,7 @@ export function handleNotificationEntry(
     }
     return;
   }
-  if (target === "reportDetail" || type === "report" || type === "report_reply") {
+  if (target === "reportDetail" || type === "report" || type === "report_reply" || type === "report_resolution") {
     const reportId = reportIdFrom(data);
     if (reportId) navigateToReportDetail(reportId);
     return;

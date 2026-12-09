@@ -1,14 +1,17 @@
 import {reportAPI} from "@/api/reports";
+import ReportPhotoSlots, {
+  MIN_REPORT_PHOTOS,
+} from "@/components/support/ReportPhotoSlots";
 import {useBookingSettings} from "@/hooks/useBookingSettings";
-import {useSubmitReportMutation} from "@/mutations/reportMutation";
-import {Booking} from "@/types/book";
-import {CategoryOption} from "@/types/report";
-import {openGallery, takePhoto} from "@/utils/helpers/imagePicker";
+import {
+  useReplyToReportMutation,
+  useSubmitReportMutation,
+} from "@/mutations/reportMutation";
+import {ReportableBooking} from "@/types/report";
 import {formatLocation} from "@/utils/helpers/location";
 import {Ionicons} from "@expo/vector-icons";
 import {useHeaderHeight} from "@react-navigation/elements";
 import {useQuery} from "@tanstack/react-query";
-import {Image} from "expo-image";
 import {router, useLocalSearchParams} from "expo-router";
 import React, {useEffect, useMemo, useState} from "react";
 import {
@@ -20,14 +23,9 @@ import {
   ScrollView,
   Text,
   TextInput,
-  useWindowDimensions,
   View,
 } from "react-native";
 import {SafeAreaView} from "react-native-safe-area-context";
-
-const MAX_PHOTOS = 5;
-const PHOTO_GAP = 10;
-const PHOTO_COLS = 3;
 
 const CATEGORY_ICONS: Record<string, keyof typeof Ionicons.glyphMap> = {
   no_show_driver: "time-outline",
@@ -39,7 +37,6 @@ const CATEGORY_ICONS: Record<string, keyof typeof Ionicons.glyphMap> = {
 };
 
 export default function FileReportScreen() {
-  const {width: screenWidth} = useWindowDimensions();
   const headerHeight = useHeaderHeight();
   const {reportWindowDays} = useBookingSettings();
   const {bookingId: bookingIdParam} = useLocalSearchParams<{
@@ -48,15 +45,12 @@ export default function FileReportScreen() {
   const bookingId = Array.isArray(bookingIdParam)
     ? bookingIdParam[0]
     : bookingIdParam;
-  const photoSlotSize =
-    (screenWidth - 40 - PHOTO_GAP * (PHOTO_COLS - 1)) / PHOTO_COLS;
 
-  const [selectedBooking, setSelectedBooking] = useState<Booking | null>(null);
+  const [selectedBooking, setSelectedBooking] =
+    useState<ReportableBooking | null>(null);
   const [selectedCategory, setSelectedCategory] = useState<string | null>(null);
   const [description, setDescription] = useState("");
-  const [images, setImages] = useState<(string | null)[]>(
-    Array(MAX_PHOTOS).fill(null),
-  );
+  const [photos, setPhotos] = useState<string[]>([]);
   const [showBookingPicker, setShowBookingPicker] = useState(false);
   /** Last bookingId param we applied — must update when navigating to a different booking. */
   const [preselectedId, setPreselectedId] = useState<string | null>(null);
@@ -90,14 +84,14 @@ export default function FileReportScreen() {
       setSelectedBooking(match);
       setSelectedCategory(null);
       setDescription("");
-      setImages(Array(MAX_PHOTOS).fill(null));
+      setPhotos([]);
       setShowBookingPicker(false);
       return;
     }
 
     Alert.alert(
       "Unable to report",
-      `This booking is not eligible for reporting. Completed bookings and driver no-shows can be reported within ${reportWindowDays} days, and only if you haven't already filed a report.`,
+      `This booking can't be reported. Completed bookings and driver no-shows can be reported within ${reportWindowDays} days. A booking has one report: if the driver's report on it was already reviewed, or you already replied, contact support.`,
     );
   }, [
     bookingId,
@@ -120,7 +114,7 @@ export default function FileReportScreen() {
     setSelectedBooking(null);
     setSelectedCategory(null);
     setDescription("");
-    setImages(Array(MAX_PHOTOS).fill(null));
+    setPhotos([]);
     setShowBookingPicker(false);
   }, [
     eligibleBookings,
@@ -129,67 +123,24 @@ export default function FileReportScreen() {
     selectedBooking,
   ]);
 
-  const availableCategories: CategoryOption[] =
-    selectedBooking?.status === "cancelled" &&
-    selectedBooking?.cancellationReason === "no_show_driver"
-      ? [{category: "no_show_driver", label: "Driver No-Show"}]
-      : [
-          {category: "late", label: "Driver Late"},
-          {category: "rude", label: "Driver Misconduct"},
-          {category: "damaged", label: "Damaged Package"},
-          {category: "wrong_dropoff", label: "Wrong Drop-off"},
-          {category: "other", label: "Other Issue"},
-        ];
+  // Read from the latest list: the driver may have reported the booking
+  // since it was picked (then the form sends a reply).
+  const liveBooking = selectedBooking
+    ? eligibleBookings.find((b) => String(b._id) === String(selectedBooking._id))
+    : undefined;
+  const availableCategories = liveBooking?.categories ?? [];
+  const replyTo = liveBooking?.replyTo ?? null;
 
-  const filledPhotoCount = images.filter(Boolean).length;
   const submitMutation = useSubmitReportMutation();
-
-  const addImageAt = (index: number, uri: string) => {
-    setImages((prev) => {
-      const next = [...prev];
-      next[index] = uri;
-      return next;
-    });
-  };
-
-  const handleAddPhoto = (index: number) => {
-    if (images[index]) return;
-
-    Alert.alert("Add Photo", "Choose an option", [
-      {text: "Cancel", style: "cancel"},
-      {
-        text: "Take Photo",
-        onPress: async () => {
-          const uri = await takePhoto();
-          if (uri) addImageAt(index, uri);
-        },
-      },
-      {
-        text: "Choose from Gallery",
-        onPress: async () => {
-          const result = await openGallery();
-          if (result && !result.canceled && result.assets?.length) {
-            addImageAt(index, result.assets[0].uri);
-          }
-        },
-      },
-    ]);
-  };
-
-  const removeImage = (index: number) => {
-    setImages((prev) => {
-      const next = prev.filter((_, i) => i !== index);
-      while (next.length < MAX_PHOTOS) next.push(null);
-      return next;
-    });
-  };
+  const replyMutation = useReplyToReportMutation();
+  const isSending = submitMutation.isPending || replyMutation.isPending;
 
   const handleSubmit = () => {
     if (!selectedBooking) {
       Alert.alert("Required", "Please select a booking");
       return;
     }
-    if (!selectedCategory) {
+    if (!replyTo && !selectedCategory) {
       Alert.alert("Required", "Please select a category");
       return;
     }
@@ -197,15 +148,40 @@ export default function FileReportScreen() {
       Alert.alert("Required", "Please provide a description");
       return;
     }
+    if (photos.length < MIN_REPORT_PHOTOS) {
+      Alert.alert("Required", "Please add at least one photo");
+      return;
+    }
 
-    const photoUris = images.filter((uri): uri is string => !!uri);
+    if (replyTo) {
+      Alert.alert(
+        "Send your reply?",
+        "It's added to the driver's report. You can only send it once.",
+        [
+          {text: "Cancel", style: "cancel"},
+          {
+            text: "Send",
+            onPress: () =>
+              replyMutation.mutate(
+                {
+                  id: replyTo._id,
+                  message: description.trim(),
+                  photoUris: photos,
+                },
+                {onSuccess: () => router.back()},
+              ),
+          },
+        ],
+      );
+      return;
+    }
 
     submitMutation.mutate(
       {
         bookingId: selectedBooking._id,
-        category: selectedCategory,
+        category: selectedCategory!,
         description: description.trim(),
-        images: photoUris.map((uri, i) => ({
+        images: photos.map((uri, i) => ({
           uri,
           type: "image/jpeg",
           fileName: `report-${i + 1}.jpg`,
@@ -217,9 +193,10 @@ export default function FileReportScreen() {
 
   const canSubmit =
     !!selectedBooking &&
-    !!selectedCategory &&
+    (!!replyTo || !!selectedCategory) &&
     description.trim().length > 0 &&
-    !submitMutation.isPending;
+    photos.length >= MIN_REPORT_PHOTOS &&
+    !isSending;
 
   return (
     <SafeAreaView className="flex-1 bg-gray-50" edges={["bottom"]}>
@@ -429,6 +406,11 @@ export default function FileReportScreen() {
                                 {formatLocation(booking.dropOff) ?? "Unknown"}
                               </Text>
                             </View>
+                            {booking.replyTo && (
+                              <Text className="mt-1 text-xs font-medium text-amber-700">
+                                The driver reported this booking. You can reply.
+                              </Text>
+                            )}
                           </View>
 
                           {isSelected ? (
@@ -453,8 +435,25 @@ export default function FileReportScreen() {
             )}
           </View>
 
+          {/* Already reported by the driver: this form sends a reply */}
+          {selectedBooking && replyTo && (
+            <View className="flex-row gap-3 p-4 mb-5 bg-amber-50 rounded-xl border border-amber-200">
+              <Ionicons name="information-circle" size={20} color="#B45309" />
+              <View className="flex-1">
+                <Text className="mb-1 text-sm font-semibold text-amber-900">
+                  The driver already reported this booking
+                </Text>
+                <Text className="text-xs leading-5 text-amber-800">
+                  Their report: {replyTo.reportId} · {replyTo.categoryLabel}.
+                  What you send here is added as your reply to their report. An
+                  admin reviews both sides together. You can only send it once.
+                </Text>
+              </View>
+            </View>
+          )}
+
           {/* Category Selector */}
-          {selectedBooking && (
+          {selectedBooking && !replyTo && (
             <View className="mb-5">
               <Text className="mb-2 text-sm font-semibold text-gray-800">
                 Category <Text className="text-red-500">*</Text>
@@ -509,17 +508,22 @@ export default function FileReportScreen() {
           )}
 
           {/* Description + Photos */}
-          {selectedBooking && selectedCategory && (
+          {selectedBooking && (replyTo || selectedCategory) && (
             <>
               <View className="mb-5">
                 <Text className="mb-2 text-sm font-semibold text-gray-800">
-                  Description <Text className="text-red-500">*</Text>
+                  {replyTo ? "Your side" : "Description"}{" "}
+                  <Text className="text-red-500">*</Text>
                 </Text>
                 <View className="overflow-hidden bg-white rounded-xl border border-gray-200">
                   <TextInput
                     value={description}
                     onChangeText={setDescription}
-                    placeholder="Describe what happened in detail..."
+                    placeholder={
+                      replyTo
+                        ? "Explain what happened, including any problem you had with the driver..."
+                        : "Describe what happened in detail..."
+                    }
                     placeholderTextColor="#9CA3AF"
                     multiline
                     numberOfLines={6}
@@ -541,74 +545,12 @@ export default function FileReportScreen() {
                 </View>
               </View>
 
-              {/* Photo slots — all shown at once */}
               <View className="mb-6">
-                <View className="flex-row justify-between items-center mb-2">
-                  <Text className="text-sm font-semibold text-gray-800">
-                    Photos{" "}
-                    <Text className="text-xs font-normal text-gray-400">
-                      (Optional)
-                    </Text>
-                  </Text>
-                  <Text className="text-xs text-gray-400">
-                    {filledPhotoCount}/{MAX_PHOTOS}
-                  </Text>
-                </View>
-
-                <View
-                  className="flex-row flex-wrap"
-                  style={{gap: PHOTO_GAP}}
-                >
-                  {images.map((uri, index) => (
-                    <Pressable
-                      key={index}
-                      onPress={() => handleAddPhoto(index)}
-                      className={`relative overflow-hidden justify-center items-center rounded-xl border ${
-                        uri
-                          ? "border-gray-200"
-                          : "border-dashed border-gray-300 bg-white active:bg-gray-50"
-                      }`}
-                      style={{
-                        width: photoSlotSize,
-                        height: photoSlotSize,
-                      }}
-                    >
-                      {uri ? (
-                        <>
-                          <Image
-                            source={{uri}}
-                            style={{width: "100%", height: "100%"}}
-                            contentFit="cover"
-                          />
-                          <Pressable
-                            onPress={() => removeImage(index)}
-                            hitSlop={8}
-                            className="absolute top-1.5 right-1.5 justify-center items-center w-6 h-6 bg-red-500 rounded-full"
-                          >
-                            <Ionicons name="close" size={14} color="white" />
-                          </Pressable>
-                        </>
-                      ) : (
-                        <View className="items-center gap-1">
-                          <View className="justify-center items-center w-9 h-9 bg-orange-50 rounded-full">
-                            <Ionicons
-                              name="camera-outline"
-                              size={18}
-                              color="#FFA840"
-                            />
-                          </View>
-                          <Text className="text-[10px] text-gray-400">
-                            Add
-                          </Text>
-                        </View>
-                      )}
-                    </Pressable>
-                  ))}
-                </View>
-
-                <Text className="mt-2 text-xs text-gray-400">
-                  Camera or gallery · up to {MAX_PHOTOS} images
-                </Text>
+                <ReportPhotoSlots
+                  photos={photos}
+                  onChange={setPhotos}
+                  inset={40}
+                />
               </View>
 
               {/* Submit */}
@@ -619,11 +561,11 @@ export default function FileReportScreen() {
                   canSubmit ? "bg-lightPrimary active:opacity-90" : "bg-gray-300"
                 }`}
               >
-                {submitMutation.isPending ? (
+                {isSending ? (
                   <ActivityIndicator color="white" />
                 ) : (
                   <Text className="text-base font-bold text-white">
-                    Submit Report
+                    {replyTo ? "Send Reply" : "Submit Report"}
                   </Text>
                 )}
               </Pressable>

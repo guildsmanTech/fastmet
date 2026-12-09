@@ -7,6 +7,7 @@ import {
   getBookingTimelineItems,
 } from "@/utils/helpers/booking";
 import {formatDate, isWithinReportWindow} from "@/utils/helpers/date";
+import {isBookingReportOpen} from "@/utils/helpers/bookingReport";
 import {Ionicons} from "@expo/vector-icons";
 import {router} from "expo-router";
 import React, {useMemo, useState} from "react";
@@ -69,7 +70,7 @@ export default function SeeMoreModalDisplay({
   const [selectedImageUrl, setSelectedImageUrl] = useState("");
   const canReport =
     type === "Cancelled Booking" &&
-    !data.clientReport &&
+    isBookingReportOpen(data) &&
     data.cancellationReason === "no_show_driver" &&
     isWithinReportWindow(data.cancelledAt, reportWindowDays);
 

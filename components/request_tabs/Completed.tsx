@@ -9,6 +9,7 @@ import { useUserBookings } from "@/queries/bookingQueries";
 import { CompletedBooking, Driver, LocationDetails } from "@/types/book";
 import { getBookingTimelineItems } from "@/utils/helpers/booking";
 import { isWithinReportWindow } from "@/utils/helpers/date";
+import {isBookingReportOpen} from "@/utils/helpers/bookingReport";
 import { formatLocation } from "@/utils/helpers/location";
 import { Ionicons } from "@expo/vector-icons";
 import { Image } from "expo-image";
@@ -110,7 +111,7 @@ export default function CompletedRoute({ count }: { count: number }) {
             completedTime={item.completedAt}
             reportStatus={item.clientReport?.status ?? null}
             canReport={
-              !item.clientReport &&
+              isBookingReportOpen(item) &&
               isWithinReportWindow(item.completedAt, reportWindowDays)
             }
             onPressSeeMore={() => handleSeeMorePress(item)}
@@ -367,7 +368,7 @@ function SeeMoreModal({
   const [showRatingCard, setShowRatingCard] = useState(false);
 
   const canReport =
-    !data.clientReport &&
+    isBookingReportOpen(data) &&
     isWithinReportWindow(data.completedAt, reportWindowDays);
   const { mutate, isPending, error } = useRateDriverMutation();
 

@@ -4,6 +4,7 @@ import { useMarkAsReadMutation } from "@/mutations/booking";
 import { useUserBookings } from "@/queries/bookingQueries";
 import { Booking, Driver } from "@/types/book";
 import { formatDate, isWithinReportWindow } from "@/utils/helpers/date";
+import {isBookingReportOpen} from "@/utils/helpers/bookingReport";
 import { Ionicons } from "@expo/vector-icons";
 import { router } from "expo-router";
 import { useEffect, useState } from "react";
@@ -92,7 +93,7 @@ export default function CancelledRoute({ count }: { count: number }) {
             }
             reportStatus={item.clientReport?.status ?? null}
             canReport={
-              !item.clientReport &&
+              isBookingReportOpen(item) &&
               item.cancellationReason === "no_show_driver" &&
               isWithinReportWindow(item.cancelledAt, reportWindowDays)
             }

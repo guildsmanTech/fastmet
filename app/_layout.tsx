@@ -16,6 +16,7 @@ import {SafeAreaProvider} from "react-native-safe-area-context";
 import AnimatedSplash from "@/components/AnimatedSplash";
 import LoadingModal from "@/components/modals/loading";
 import OfflineBanner from "@/components/OfflineBanner";
+import PushAnnouncementViewer from "@/components/PushAnnouncementViewer";
 import UpdateGate from "@/components/UpdateGate";
 import {iosToastTopOffset, toastConfig} from "@/config/toastConfig";
 import {useAuth} from "@/hooks/useAuth";
@@ -178,6 +179,9 @@ export default Sentry.wrap(function RootLayout() {
               </Stack.Protected>
             </Stack>
           </SocketProvider>
+          {/* Outside the Stack: shows over any screen, login or account
+              status. Before UpdateGate, which hides it. */}
+          <PushAnnouncementViewer />
           {/* Before Toast, so toasts draw over it. */}
           <OfflineBanner />
           <Toast

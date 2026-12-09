@@ -1,6 +1,10 @@
 import {reportAPI} from "@/api/reports";
 import CustomKeyAvoidingView from "@/components/CustomKeyAvoid";
 import ImageViewer from "@/components/ImageViewer";
+import ReportPhotoSlots, {
+  MIN_REPORT_PHOTOS,
+} from "@/components/support/ReportPhotoSlots";
+import ReportResolutionCard from "@/components/support/ReportResolutionCard";
 import {useReplyToReportMutation} from "@/mutations/reportMutation";
 import {Ionicons} from "@expo/vector-icons";
 import {useHeaderHeight} from "@react-navigation/elements";
@@ -33,8 +37,11 @@ const STATUS_CONFIG = {
 export default function ReportDetailScreen() {
   const {reportId} = useLocalSearchParams<{reportId: string}>();
   const [replyMessage, setReplyMessage] = useState("");
-  const [imageViewerVisible, setImageViewerVisible] = useState(false);
-  const [imageIndex, setImageIndex] = useState(0);
+  const [replyPhotos, setReplyPhotos] = useState<string[]>([]);
+  // The report's photos or the reply's, whichever was tapped.
+  const [viewer, setViewer] = useState<{images: string[]; index: number} | null>(
+    null,
+  );
   const headerHeight = useHeaderHeight();
 
   const {data, isLoading, error, refetch} = useQuery({
@@ -63,6 +70,14 @@ export default function ReportDetailScreen() {
       });
       return;
     }
+    if (replyPhotos.length < MIN_REPORT_PHOTOS) {
+      Toast.show({
+        type: "error",
+        text1: "Required",
+        text2: "Please add at least one photo",
+      });
+      return;
+    }
 
     Alert.alert(
       "Submit Reply?",
@@ -73,10 +88,11 @@ export default function ReportDetailScreen() {
           text: "Submit",
           onPress: () => {
             replyMutation.mutate(
-              {id: reportId!, message: replyMessage.trim()},
+              {id: reportId!, message: replyMessage.trim(), photoUris: replyPhotos},
               {
                 onSuccess: () => {
                   setReplyMessage("");
+                  setReplyPhotos([]);
                   refetch();
                 },
               },
@@ -117,8 +133,15 @@ export default function ReportDetailScreen() {
   }
 
   const status = STATUS_CONFIG[report.status];
-  const canReply = report.reportedAgainst === "client" && report.reply === null;
+  // The reported person replies once, and only before the decision.
+  const canReply =
+    report.reportedAgainst === "client" &&
+    report.reply === null &&
+    report.status === "pending";
   const reportImages = report.images ?? [];
+  const replyImages = report.reply?.images ?? [];
+  const replyReady =
+    !!replyMessage.trim() && replyPhotos.length >= MIN_REPORT_PHOTOS;
   const bookingStatus =
     typeof report.bookingId === "object" ? report.bookingId.status : "N/A";
 
@@ -202,10 +225,7 @@ export default function ReportDetailScreen() {
                   {reportImages.map((img, index) => (
                     <Pressable
                       key={index}
-                      onPress={() => {
-                        setImageIndex(index);
-                        setImageViewerVisible(true);
-                      }}
+                      onPress={() => setViewer({images: reportImages, index})}
                     >
                       <Image
                         source={{uri: img}}
@@ -243,6 +263,28 @@ export default function ReportDetailScreen() {
               <Text className="leading-6 text-gray-900">
                 {report.reply.message}
               </Text>
+              {replyImages.length > 0 && (
+                <ScrollView
+                  horizontal
+                  showsHorizontalScrollIndicator={false}
+                  contentContainerStyle={{gap: 8}}
+                  className="mt-3"
+                >
+                  {replyImages.map((img, index) => (
+                    <Pressable
+                      key={index}
+                      onPress={() => setViewer({images: replyImages, index})}
+                    >
+                      <Image
+                        source={{uri: img}}
+                        style={{width: 96, height: 96}}
+                        contentFit="cover"
+                        className="rounded-lg"
+                      />
+                    </Pressable>
+                  ))}
+                </ScrollView>
+              )}
               <Text className="mt-2 text-xs text-blue-600">
                 Replied on{" "}
                 {new Date(report.reply.repliedAt).toLocaleDateString("en-US", {
@@ -261,7 +303,7 @@ export default function ReportDetailScreen() {
                 <TextInput
                   value={replyMessage}
                   onChangeText={setReplyMessage}
-                  placeholder="Explain your side of the story..."
+                  placeholder="Explain your side, including any problem you had with the driver..."
                   placeholderTextColor="#9CA3AF"
                   multiline
                   numberOfLines={6}
@@ -282,11 +324,18 @@ export default function ReportDetailScreen() {
                 </View>
               </View>
 
+              {/* Screen px-5 and card p-4 on both sides. */}
+              <ReportPhotoSlots
+                photos={replyPhotos}
+                onChange={setReplyPhotos}
+                inset={72}
+              />
+
               <Pressable
                 onPress={handleSubmitReply}
-                disabled={replyMutation.isPending || !replyMessage.trim()}
+                disabled={replyMutation.isPending || !replyReady}
                 className={`p-3 rounded-xl items-center ${
-                  replyMutation.isPending || !replyMessage.trim()
+                  replyMutation.isPending || !replyReady
                     ? "bg-gray-300"
                     : "bg-lightPrimary active:bg-darkPrimary"
                 }`}
@@ -303,12 +352,14 @@ export default function ReportDetailScreen() {
               <View className="flex-row gap-2 items-start p-3 bg-amber-50 rounded-lg">
                 <Ionicons name="warning-outline" size={14} color="#B45309" />
                 <Text className="flex-1 text-xs text-amber-700">
-                  You can only reply once. Admin will review both sides before
-                  taking action.
+                  You can only reply once, with at least one photo. If you also
+                  have a problem to report about this booking, write it here: a
+                  booking has one report, and an admin reviews both sides
+                  together.
                 </Text>
               </View>
             </View>
-          ) : (
+          ) : report.status === "pending" ? (
             <View className="flex-row gap-2 justify-center items-center p-4 mb-4 bg-gray-100 rounded-xl">
               <Ionicons name="hourglass-outline" size={16} color="#6B7280" />
               <Text className="text-sm text-center text-gray-600">
@@ -317,34 +368,23 @@ export default function ReportDetailScreen() {
                   : "Reported party has not replied yet"}
               </Text>
             </View>
-          )}
+          ) : null}
 
-          {/* Admin Notes (if resolved) */}
-          {report.status !== "pending" && report.adminNotes && (
-            <View className="p-4 mb-4 bg-gray-900 rounded-xl">
-              <Text className="mb-2 text-xs font-semibold text-gray-400">
-                ADMIN RESOLUTION
-              </Text>
-              <Text className="leading-6 text-white">{report.adminNotes}</Text>
-              {report.penaltyApplied && report.penaltyApplied !== "none" && (
-                <View className="flex-row justify-between items-center pt-3 mt-3 border-t border-gray-700">
-                  <Text className="text-xs text-gray-400">Penalty applied</Text>
-                  <Text className="text-sm font-semibold text-red-400 capitalize">
-                    {report.penaltyApplied}
-                  </Text>
-                </View>
-              )}
-            </View>
+          {report.resolution && (
+            <ReportResolutionCard
+              resolution={report.resolution}
+              viewer={report.reportedBy === "client" ? "reporter" : "reported"}
+            />
           )}
         </View>
       </CustomKeyAvoidingView>
 
       <ImageViewer
-        images={reportImages.map((uri) => ({uri}))}
-        imageIndex={imageIndex}
-        visible={imageViewerVisible}
-        onRequestClose={() => setImageViewerVisible(false)}
-        showCounter={reportImages.length > 1}
+        images={(viewer?.images ?? []).map((uri) => ({uri}))}
+        imageIndex={viewer?.index ?? 0}
+        visible={!!viewer}
+        onRequestClose={() => setViewer(null)}
+        showCounter={(viewer?.images.length ?? 0) > 1}
       />
     </SafeAreaView>
   );
