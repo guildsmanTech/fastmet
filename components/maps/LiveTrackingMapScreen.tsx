@@ -154,7 +154,9 @@ export default function LiveTrackingMapScreen({
     handoverPending,
     driverQueue,
   });
-  const {waitingForPriority, indirect} = trackingMode;
+  const {waitingForPriority, indirect, otherBookingFirst} = trackingMode;
+  // Read inside the ETA listener without re-subscribing it.
+  const otherBookingFirstRef = useRef(otherBookingFirst);
   const mapRef = useRef<MapView>(null);
   const socket = useSocket();
   const getLiveEtaCache = useAppStore((state) => state.getLiveEtaCache);
@@ -315,8 +317,10 @@ export default function LiveTrackingMapScreen({
     useCallback(() => {
       if (!socket || !bookingId) return;
 
+      // Not while the driver is on another booking: the cached ETA is from
+      // when they were heading here.
       const cached = getLiveEtaCache(bookingId);
-      if (cached) {
+      if (cached && !otherBookingFirstRef.current) {
         setServerETA({distance: cached.distance, duration: cached.duration});
       }
 
@@ -324,6 +328,8 @@ export default function LiveTrackingMapScreen({
         if (data.bookingId !== bookingId) return;
         if (data.distanceKm <= 0 || data.durationMin <= 0) return;
         if (!data.etaRevision) return;
+        // Sent just before the driver switched to another booking.
+        if (otherBookingFirstRef.current) return;
 
         setLiveEtaCache(bookingId, {
           etaRevision: data.etaRevision,
@@ -341,6 +347,13 @@ export default function LiveTrackingMapScreen({
       };
     }, [bookingId, getLiveEtaCache, setLiveEtaCache, socket]),
   );
+
+  // The driver went to another booking: drop the ETA, so heading back here
+  // never shows the old one before the fresh one arrives.
+  useEffect(() => {
+    otherBookingFirstRef.current = otherBookingFirst;
+    if (otherBookingFirst) setServerETA(null);
+  }, [otherBookingFirst]);
 
   // Shared driver: the ETA depends on the driver's other work. Ask again when
   // that changes, and every few minutes while this screen is open.
@@ -517,6 +530,7 @@ export default function LiveTrackingMapScreen({
   }, [cameraPoints, fitCamera]);
 
   const eta = useMemo(() => {
+    if (otherBookingFirst) return null;
     if (indirect || !activeRoute || !progress) {
       // Server ETA for "active" covers pickup + drop-off, so only use it
       // when it matches what we show. A shared driver's server ETA ends at
@@ -534,7 +548,7 @@ export default function LiveTrackingMapScreen({
       km: progress.remainingM / 1000,
       min: Math.max(1, Math.round((activeRoute.durationS * ratio) / 60)),
     };
-  }, [activeRoute, indirect, progress, serverETA, status]);
+  }, [activeRoute, indirect, otherBookingFirst, progress, serverETA, status]);
 
   const headline = liveTrackingHeadline(status, trackingMode);
   const subtext = liveTrackingSubtext(status, trackingMode);
@@ -555,9 +569,10 @@ export default function LiveTrackingMapScreen({
     progress && progress.remaining.length > 1 ? progress.remaining : null;
   // Route not available yet: hint the direction with a dashed line.
   // Also the pooling / shared line: direction only, since the driver may stop elsewhere first.
-  // Not while a priority delivery comes first: the driver is heading elsewhere.
+  // Not while a priority or another delivery comes first: the driver is
+  // heading elsewhere.
   const hintCoords =
-    !progress && markerPoint && target && !waitingForPriority
+    !progress && markerPoint && target && !waitingForPriority && !otherBookingFirst
       ? [markerPoint, target]
       : null;
 

@@ -11,7 +11,10 @@ import {
 import { useAppStore } from "@/store/useAppStore";
 import { ActiveBooking, Driver } from "@/types/book";
 import { createConversationId } from "@/utils/helpers/booking";
-import { describeDriverQueue } from "@/utils/helpers/driverWorkload";
+import {
+  describeDriverQueue,
+  isOtherBookingFirst,
+} from "@/utils/helpers/driverWorkload";
 import { formatLocation } from "@/utils/helpers/location";
 import { pushOnce } from "@/utils/helpers/navigation";
 import { openChat as openChatScreen } from "@/utils/helpers/openChat";
@@ -202,7 +205,9 @@ const ActiveCard = ({
 
   const isPooling = bookingType.type === "pooling";
   const queueLabel =
-    isPooling || booking.isPriority ? null : describeDriverQueue(booking.driverQueue);
+    isPooling || booking.isPriority
+      ? null
+      : describeDriverQueue(booking.driverQueue, booking.status);
 
   return (
     // Outer view: shadow only, no overflow-hidden (elevation + overflow-hidden
@@ -279,7 +284,11 @@ const ActiveCard = ({
 
           {booking.status !== "need_continuance" && queueLabel && (
             <View className="px-4 pt-3">
-              <DriverWorkloadNotice variant="pill" label={queueLabel} />
+              {/* No ETA yet: say why in full, not just a pill. */}
+              <DriverWorkloadNotice
+                variant={isOtherBookingFirst(booking.driverQueue) ? "card" : "pill"}
+                label={queueLabel}
+              />
             </View>
           )}
 

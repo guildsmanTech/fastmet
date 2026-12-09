@@ -383,6 +383,11 @@ export type DriverQueue = {
   otherActiveCount: number;
   /** The driver must finish a priority delivery before this one. */
   waitingForPriority: boolean;
+  /**
+   * The driver is on the way to this booking. With other regular deliveries
+   * the driver picks the order, so only this booking gets a live ETA.
+   */
+  headingHere: boolean;
 };
 
 export type BookingQueueUpdatedPayload = {
