@@ -14,11 +14,11 @@ import {
 } from "react-native";
 import Toast from "react-native-toast-message";
 
-const getMinTime = () => {
-  const min = new Date();
-  min.setHours(min.getHours() + 3);
-  return min;
-};
+// Must match the backend's SCHEDULE_MIN_LEAD_MS (2 hours).
+const getMinTime = () => new Date(Date.now() + 2 * 60 * 60 * 1000);
+
+// Picker default: 30 minutes past the minimum so it still passes on Confirm.
+const getDefaultTime = () => new Date(Date.now() + 2.5 * 60 * 60 * 1000);
 
 const isToday = (date: Date) => {
   const today = new Date();
@@ -37,8 +37,8 @@ export default function BookingTypeModal({
   onClose: () => void;
 }) {
   const [step, setStep] = useState<"main" | "calendar">("main");
-  const [selectedDate, setSelectedDate] = useState(getMinTime());
-  const [selectedTime, setSelectedTime] = useState(getMinTime());
+  const [selectedDate, setSelectedDate] = useState(getDefaultTime());
+  const [selectedTime, setSelectedTime] = useState(getDefaultTime());
   const [showCalendar, setShowCalendar] = useState(false);
   const [showTimePicker, setShowTimePicker] = useState(false);
   const [infoVisible, setInfoVisible] = useState(false);
@@ -54,8 +54,8 @@ export default function BookingTypeModal({
   const bookingTypesLoading = useAppStore((state) => state.bookingTypesLoading);
 
   const resetCalendar = () => {
-    setSelectedDate(getMinTime());
-    setSelectedTime(getMinTime());
+    setSelectedDate(getDefaultTime());
+    setSelectedTime(getDefaultTime());
     setShowCalendar(false);
     setShowTimePicker(false);
   };
@@ -471,7 +471,7 @@ export default function BookingTypeModal({
                               text2:
                                 "Pickup time must be at least 2 hours from now",
                             });
-                            setSelectedTime(minTime);
+                            setSelectedTime(getDefaultTime());
                             return;
                           }
                         }

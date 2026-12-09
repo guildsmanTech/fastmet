@@ -22,7 +22,7 @@ export function routeAuthGuardError(
 
   // Account ban outranks every other restriction (same order as the server).
   if (data?.accountBanned) {
-    router.replace(accountBannedRoute(data));
+    router.replace(accountBannedRoute(data, context.phoneNumber));
     return true;
   }
 

@@ -293,6 +293,7 @@ export default function PhoneOTPScreen() {
             topOffset: TOAST_TOP_OFFSET,
           });
           router.replace("/(auth)/profile-register");
+          return;
         } else if (step < 3) {
           Toast.show({
             type: "info",
@@ -304,8 +305,10 @@ export default function PhoneOTPScreen() {
             topOffset: TOAST_TOP_OFFSET,
           });
           router.replace("/(auth)/face-verification" as Href);
+          return;
         } else if (status === "rejected") {
           router.replace("/(auth)/verification-rejected" as Href);
+          return;
         } else {
           Toast.show({
             type: "info",

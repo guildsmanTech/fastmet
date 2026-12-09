@@ -150,6 +150,7 @@ export default function SocketProvider({
           void performLogout(
             accountBannedRoute(
               (err as Error & {data?: {banReason?: unknown}}).data,
+              useAppStore.getState().phoneNumber,
             ),
           );
           return;
