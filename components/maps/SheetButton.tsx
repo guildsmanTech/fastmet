@@ -1,35 +1,35 @@
-import { fetchAuthMeta } from "@/api/auth";
-import { useAuth } from "@/hooks/useAuth";
-import { ApprovalStatus } from "@/store/slices/authSlice";
-import { BOOKING_QUOTE_KEY } from "@/hooks/useBookingQuote";
-import { useAppStore } from "@/store/useAppStore";
+import {fetchAuthMeta} from "@/api/auth";
+import {LaunchStatus} from "@/api/launch";
+import {useAuth} from "@/hooks/useAuth";
 import {
-  canBook,
-  hasProfile,
-  hasSubmittedId,
-} from "@/utils/helpers/onboarding";
-import { isQuoteCurrent } from "@/utils/helpers/quote";
-import { useQueryClient } from "@tanstack/react-query";
-import { router, type Href } from "expo-router";
-import React, { useState } from "react";
-import { ActivityIndicator, Pressable, Text, View } from "react-native";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
+  launchStatusQueryOptions,
+  useLaunchStatus,
+} from "@/queries/launchQueries";
+import {ApprovalStatus} from "@/store/slices/authSlice";
+import {BOOKING_QUOTE_KEY} from "@/hooks/useBookingQuote";
+import {useAppStore} from "@/store/useAppStore";
+import {isLaunchPending} from "@/utils/helpers/launch";
+import {canBook, hasProfile, hasSubmittedId} from "@/utils/helpers/onboarding";
+import {isQuoteCurrent} from "@/utils/helpers/quote";
+import {useQueryClient} from "@tanstack/react-query";
+import {router, type Href} from "expo-router";
+import React, {useState} from "react";
+import {ActivityIndicator, Pressable, Text, View} from "react-native";
+import {useSafeAreaInsets} from "react-native-safe-area-context";
 import Toast from "react-native-toast-message";
+import LaunchPendingModal from "../modals/launchPendingModal";
 import NotLoggedInModal from "../modals/notLoggedInModal";
 import {TOAST_TOP_OFFSET} from "@/config/toastOffset";
 
-const SheetButton = ({
-  next,
-  isLast,
-}: {
-  next: () => void;
-  isLast?: boolean;
-}) => {
+const SheetButton = ({next, isLast}: {next: () => void; isLast?: boolean}) => {
   const insets = useSafeAreaInsets();
   const queryClient = useQueryClient();
   const [showModal, setShowModal] = useState(false);
   const [checkingStatus, setCheckingStatus] = useState(false);
-  const { isLoggedIn } = useAuth();
+  const [showLaunchModal, setShowLaunchModal] = useState(false);
+  const [launchAt, setLaunchAt] = useState<string | null>(null);
+  const {isLoggedIn} = useAuth();
+  useLaunchStatus(isLoggedIn);
 
   const quoteStatus = useAppStore((state) => state.quoteStatus);
   const quoteError = useAppStore((state) => state.quoteError);
@@ -57,6 +57,30 @@ const SheetButton = ({
     } finally {
       setCheckingStatus(false);
     }
+  };
+
+  const checkLaunchStatus = async (): Promise<LaunchStatus | null> => {
+    setCheckingStatus(true);
+    try {
+      return await queryClient.fetchQuery(launchStatusQueryOptions);
+    } catch {
+      // Don't block on a failed check: the server refuses pre-launch
+      // bookings anyway, with a message.
+      return null;
+    } finally {
+      setCheckingStatus(false);
+    }
+  };
+
+  // Last check, so people can finish their profile and verification first.
+  const nextIfLaunched = async () => {
+    const launch = await checkLaunchStatus();
+    if (launch && isLaunchPending(launch)) {
+      setLaunchAt(launch.launchAt);
+      setShowLaunchModal(true);
+      return;
+    }
+    next();
   };
 
   const handleNext = async () => {
@@ -103,7 +127,7 @@ const SheetButton = ({
       // while the app was open would otherwise go unnoticed.
       const latest = await refreshApprovalStatus();
       if (latest === "approved") {
-        next();
+        await nextIfLaunched();
         return;
       }
       if (latest === "rejected") {
@@ -123,7 +147,7 @@ const SheetButton = ({
       return;
     }
 
-    next();
+    await nextIfLaunched();
   };
 
   // The price shown is only trusted while it matches what's currently chosen.
@@ -144,7 +168,7 @@ const SheetButton = ({
 
   return (
     <View
-      className="px-5 py-3 gap-3 bg-white z-30"
+      className="z-30 gap-3 px-5 py-3 bg-white"
       style={{
         position: "absolute",
         left: 0,
@@ -159,16 +183,16 @@ const SheetButton = ({
         {isPriceLoading ? (
           <View className="flex-row items-center gap-2">
             <ActivityIndicator size="small" color="#FFA840" />
-            <Text className="text-gray-400 text-sm">Calculating...</Text>
+            <Text className="text-sm text-gray-400">Calculating...</Text>
           </View>
         ) : hasQuoteError ? (
           <Pressable
             onPress={retryQuote}
             hitSlop={8}
-            className="flex-1 flex-row items-center justify-end gap-2 pl-4"
+            className="flex-row items-center justify-end flex-1 gap-2 pl-4"
           >
             <Text
-              className="flex-1 text-right text-xs text-red-500"
+              className="flex-1 text-xs text-right text-red-500"
               numberOfLines={2}
             >
               {quoteError}
@@ -178,7 +202,7 @@ const SheetButton = ({
             </Text>
           </Pressable>
         ) : (
-          <Text className="font-bold text-lightPrimary text-lg">
+          <Text className="text-lg font-bold text-lightPrimary">
             Php {routeData.totalPrice.toFixed(2)}
           </Text>
         )}
@@ -192,13 +216,18 @@ const SheetButton = ({
         {isPriceLoading || checkingStatus ? (
           <ActivityIndicator color="white" />
         ) : (
-          <Text className="font-bold text-center text-lg text-white">
+          <Text className="text-lg font-bold text-center text-white">
             {isLast ? "Book Now" : "Next"}
           </Text>
         )}
       </Pressable>
 
       <NotLoggedInModal visible={showModal} setVisible={setShowModal} />
+      <LaunchPendingModal
+        visible={showLaunchModal}
+        launchAt={launchAt}
+        onClose={() => setShowLaunchModal(false)}
+      />
     </View>
   );
 };
