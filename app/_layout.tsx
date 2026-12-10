@@ -20,6 +20,7 @@ import OfflineBanner from "@/components/OfflineBanner";
 import PushAnnouncementViewer from "@/components/PushAnnouncementViewer";
 import SupportChatFab from "@/components/support/SupportChatFab";
 import UpdateGate from "@/components/UpdateGate";
+import UpgradePromptGate from "@/components/upgrade/UpgradePromptGate";
 import {iosToastTopOffset, toastConfig} from "@/config/toastConfig";
 import {useAuth} from "@/hooks/useAuth";
 import {useSyncAuthMeta} from "@/hooks/useSyncAuthMeta";
@@ -190,6 +191,8 @@ export default Sentry.wrap(function RootLayout() {
             {/* Outside the Stack: shows over any screen, login or account
                 status. Before UpdateGate, which hides it. */}
             <PushAnnouncementViewer />
+            {/* Driver cancelled for a cargo misdeclaration: upgrade or keep cancelled. */}
+            <UpgradePromptGate />
             <OfflineBanner />
             <Toast
               config={toastConfig}

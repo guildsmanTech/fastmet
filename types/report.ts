@@ -36,6 +36,11 @@ export interface ReportResolution {
   /** Message from support, written for both people. */
   message: string | null;
   resolvedAt: string | null;
+  /**
+   * Cargo misdeclaration: the fee you owe instead of a warning (the reported
+   * client only). Its status comes from GET /fees/:id.
+   */
+  fee?: {id: string; amount: number} | null;
 }
 
 /**

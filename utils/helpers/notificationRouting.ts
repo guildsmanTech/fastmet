@@ -1,8 +1,10 @@
 import {getBookingOffers} from "@/api/book";
 import {queryClient} from "@/lib/queryClient";
+import {invalidateFees} from "@/queries/feeQueries";
 import {PENDING_REPORTS_AGAINST_ME_KEY} from "@/queries/reportQueries";
 import {useAppStore} from "@/store/useAppStore";
 import {pushOnce} from "@/utils/helpers/navigation";
+import {openFeeScreen} from "@/utils/helpers/fees";
 import {openChat} from "@/utils/helpers/openChat";
 import {openSupportChat} from "@/utils/helpers/openSupportChat";
 import {PUSH_ANNOUNCEMENT_TYPE} from "@/utils/helpers/pushAnnouncement";
@@ -96,6 +98,7 @@ async function openOfferedBooking(
  * - "chat": Navigate to the conversation
  * - "supportChat": Open the FastMet Support chat
  * - "reportDetail": Navigate to a filed or received report
+ * - "clientFee": The fee payment screen (cargo misdeclaration fee)
  * - default: Navigate to generic notification viewer
  */
 function reportIdFrom(data: NotificationData): string | undefined {
@@ -181,6 +184,23 @@ export function handleNotificationEntry(
   if (target === "reportDetail" || type === "report" || type === "report_reply" || type === "report_resolution") {
     const reportId = reportIdFrom(data);
     if (reportId) navigateToReportDetail(reportId);
+    return;
+  }
+
+  // Fee due / proof rejected / paid / waived → the fee screen, which shows
+  // whatever state the fee is in now.
+  if (target === "clientFee") {
+    const feeId = data.feeId as string | undefined;
+    if (feeId) {
+      invalidateFees();
+      setTimeout(() => {
+        try {
+          openFeeScreen(feeId);
+        } catch {
+          // navigation not ready — ignore
+        }
+      }, 0);
+    }
     return;
   }
 

@@ -126,11 +126,51 @@ export const prepareChatImage = async ({
   return result.uri;
 };
 
+/**
+ * JPEG for a payment receipt: wide enough that reference numbers stay
+ * readable, compressed lightly. Also converts HEIC.
+ */
+export const prepareReceiptImage = async (uri: string): Promise<string> => {
+  const context = ImageManipulator.ImageManipulator.manipulate(uri);
+  context.resize({ width: 2000 });
+  const imageRef = await context.renderAsync();
+  const result = await imageRef.saveAsync({
+    compress: 0.88,
+    format: ImageManipulator.SaveFormat.JPEG,
+  });
+  return result.uri;
+};
+
+const isRemote = (uri: string) => /^https?:\/\//i.test(uri);
+
+/**
+ * Uploads the booking's photos and returns their links in the same order.
+ * Photos already uploaded (https, e.g. reused by a vehicle upgrade) are kept
+ * as they are; only files on the phone are sent.
+ */
 export const uploadBookingImages = async (
   images: string[],
   bookingRef: string
 ): Promise<{ success: boolean; images: string[] }> => {
-  if (images.length === 0) return { success: true, images: [] };
+  const local = images.filter((image) => !isRemote(image));
+  if (local.length === 0) return { success: true, images: [...images] };
+  const uploaded = await uploadLocalBookingImages(local, bookingRef);
+  if (!uploaded.success || uploaded.images.length !== local.length) {
+    return { success: false, images: [] };
+  }
+  let next = 0;
+  return {
+    success: true,
+    images: images.map((image) =>
+      isRemote(image) ? image : uploaded.images[next++]
+    ),
+  };
+};
+
+const uploadLocalBookingImages = async (
+  images: string[],
+  bookingRef: string
+): Promise<{ success: boolean; images: string[] }> => {
   const form = new FormData();
 
   form.append("bookingRef", bookingRef);

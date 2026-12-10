@@ -7,7 +7,8 @@ export type IoniconName = ComponentProps<typeof Ionicons>["name"];
 /** Button under the notification details. Drawer screens are dismissed to. */
 export type NotificationAction =
   | {label: string; href: Href}
-  | {label: string; opensReport: true};
+  | {label: string; opensReport: true}
+  | {label: string; opensFee: true};
 
 export interface NotificationConfig {
   icon: IoniconName;
@@ -41,7 +42,19 @@ export enum NOTIFICATION_TYPES {
   account_approved = "account_approved",
   account_reinstated = "account_reinstated",
   account_rejected = "account_rejected",
+  client_fee_due = "client_fee_due",
+  client_fee_rejected = "client_fee_rejected",
+  client_fee_paid = "client_fee_paid",
+  client_fee_waived = "client_fee_waived",
 }
+
+/** Fee notifications open the fee payment screen (`data.feeId`). */
+export const CLIENT_FEE_NOTIFICATION_TYPES: ReadonlySet<string> = new Set([
+  "client_fee_due",
+  "client_fee_rejected",
+  "client_fee_paid",
+  "client_fee_waived",
+]);
 
 const VIEW_REQUEST: NotificationAction = {
   label: "View request",
@@ -71,6 +84,8 @@ const VIEW_REPORT: NotificationAction = {
   label: "View report",
   opensReport: true,
 };
+const PAY_FEE: NotificationAction = {label: "Pay fee", opensFee: true};
+const VIEW_FEE: NotificationAction = {label: "View fee", opensFee: true};
 
 export const NOTIFICATION_CONFIG: Record<
   NOTIFICATION_TYPES,
@@ -222,6 +237,30 @@ export const NOTIFICATION_CONFIG: Record<
     color: "#DC2626", // red
     label: "Verification Not Approved",
     action: {label: "View details", href: "/(auth)/verification-rejected"},
+  },
+  [NOTIFICATION_TYPES.client_fee_due]: {
+    icon: "receipt",
+    color: "#EA580C", // orange
+    label: "Fee to Pay",
+    action: PAY_FEE,
+  },
+  [NOTIFICATION_TYPES.client_fee_rejected]: {
+    icon: "alert-circle",
+    color: "#DC2626", // red
+    label: "Payment Not Verified",
+    action: VIEW_FEE,
+  },
+  [NOTIFICATION_TYPES.client_fee_paid]: {
+    icon: "checkmark-circle",
+    color: "#16A34A", // green
+    label: "Payment Confirmed",
+    action: START_BOOKING,
+  },
+  [NOTIFICATION_TYPES.client_fee_waived]: {
+    icon: "gift",
+    color: "#16A34A", // green
+    label: "Fee Waived",
+    action: START_BOOKING,
   },
 };
 

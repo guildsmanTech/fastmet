@@ -1,7 +1,12 @@
+import {
+  UPGRADE_UNAVAILABLE_CODE,
+  UPGRADE_VEHICLE_TOO_SMALL_CODE,
+} from "@/api/cargoUpgrade";
 import {LAUNCH_PENDING_CODE, LAUNCH_STATUS_QUERY_KEY} from "@/api/launch";
 import {PICKUP_AREA_CODE} from "@/api/serviceAreas";
 import AutoAcceptToggle from "@/components/AutoAcceptToggle";
 import DarkStatusBar from "@/components/DarkStatusBar";
+import FeeDueModal from "@/components/fees/FeeDueModal";
 import ConfirmBookingModal from "@/components/modals/ConfirmBookingModal";
 import ScanDriverQrModal from "@/components/qr/ScanDriverQrModal";
 import VoucherPickerModal from "@/components/voucher/VoucherPickerModal";
@@ -13,6 +18,8 @@ import {rewardKeys} from "@/queries/rewardQueries";
 import {useSocket} from "@/sockets/context/SocketProvider";
 import {useAppStore} from "@/store/useAppStore";
 import {Booking, DriverQrPreviewInput, RequestBooking} from "@/types/book";
+import {ClientFeeStatus, FEE_UNPAID_CODE} from "@/types/fee";
+import {invalidateFees} from "@/queries/feeQueries";
 import {IssuedReward} from "@/types/voucher";
 import {STATIC_IMAGES} from "@/utils/constants";
 import {generateBookingRef} from "@/utils/helpers/booking";
@@ -22,6 +29,7 @@ import {isQuoteRedeemable} from "@/utils/helpers/quote";
 import {uploadBookingImages} from "@/utils/helpers/imagePicker";
 import {withNetworkRetry} from "@/utils/helpers/network";
 import {resyncBookings} from "@/utils/helpers/query";
+import {refreshUpgradeState} from "@/utils/helpers/upgradeFlow";
 import {
   showNotConnectedToast,
   waitForSocketConnection,
@@ -155,6 +163,12 @@ export default function PaymentMethod() {
 
   // Book Now first shows the amount and waiting fee terms to confirm.
   const [confirmOpen, setConfirmOpen] = useState(false);
+  // The server refused the booking: a fee is still owed (FEE_UNPAID).
+  const [feeDue, setFeeDue] = useState<{
+    id: string;
+    amount: number;
+    status: ClientFeeStatus;
+  } | null>(null);
 
   const openConfirm = () => {
     if (isSubmittingRef.current || loading) return;
@@ -193,6 +207,7 @@ export default function PaymentMethod() {
         note,
         itemType,
         paidBy,
+        upgrade,
       } = useAppStore.getState();
 
       if (!selectedVehicle || !selectedVehicle.variant || !pickUp || !dropOff) {
@@ -331,6 +346,8 @@ export default function PaymentMethod() {
         voucherRewardId: selectedVoucher?.reward._id, // Include voucher if selected
         // Scanned QR: the server assigns that driver directly (ASAP only)
         ...(driverQr && bookingType.type === "asap" ? {driverQr} : {}),
+        // Re-booking a cargo misdeclaration cancel with a bigger vehicle.
+        ...(upgrade ? {upgradeOf: upgrade.fromBookingId} : {}),
       };
 
       // Send via socket. Only while connected: socket.io would otherwise hold
@@ -415,6 +432,8 @@ export default function PaymentMethod() {
 
         // Build a Booking from store state and prepend to pending cache
         const state = useAppStore.getState();
+        // The cancelled booking now shows it was upgraded.
+        if (state.upgrade) refreshUpgradeState(state.upgrade.fromBookingId);
         const newBooking: Booking = {
           _id: data.bookingId,
           bookingRef: lastBookingRefRef.current ?? "",
@@ -569,11 +588,47 @@ export default function PaymentMethod() {
       message: string;
       code?: string;
       approvalStatus?: string;
+      /** FEE_UNPAID: the fee to pay first. */
+      feeId?: string;
+      amount?: number;
+      status?: ClientFeeStatus;
     }) => {
       clearSubmitTimeout();
       setLoading(false);
       isSubmittingRef.current = false;
       lastBookingRefRef.current = null;
+
+      // A cargo misdeclaration fee is owed: show it instead of a toast.
+      if (data.code === FEE_UNPAID_CODE && data.feeId) {
+        invalidateFees();
+        setFeeDue({
+          id: data.feeId,
+          amount: data.amount ?? 0,
+          status: data.status ?? "unpaid",
+        });
+        return;
+      }
+
+      // The upgrade window closed (or the booking was already upgraded or
+      // reviewed): book normally with the same details.
+      if (data.code === UPGRADE_UNAVAILABLE_CODE) {
+        const {upgrade, cancelUpgrade} = useAppStore.getState();
+        if (upgrade) refreshUpgradeState(upgrade.fromBookingId);
+        cancelUpgrade();
+        Alert.alert(
+          "Can't upgrade this booking",
+          `${data.message} Your details are still here: tap Book Now to make a new booking.`,
+        );
+        return;
+      }
+
+      // The vehicle isn't bigger than the cancelled one: pick another.
+      if (data.code === UPGRADE_VEHICLE_TOO_SMALL_CODE) {
+        Alert.alert("Choose a bigger vehicle", data.message, [
+          {text: "OK", onPress: () => router.dismissTo("/(drawer)/book")},
+        ]);
+        return;
+      }
 
       // The price lock was rejected (expired / inputs changed / missing):
       // lock a fresh one and let the user review before booking again.
@@ -1058,6 +1113,8 @@ export default function PaymentMethod() {
         onClose={() => setConfirmOpen(false)}
         onConfirm={handleBookingConfirmed}
       />
+
+      <FeeDueModal fee={feeDue} onClose={() => setFeeDue(null)} />
 
       {/* Voucher Picker Modal */}
       <VoucherPickerModal

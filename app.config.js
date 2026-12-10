@@ -42,6 +42,9 @@ export default {
         NSLocationAlwaysAndWhenInUseUsageDescription: LOCATION_PERMISSION_TEXT,
         NSPhotoLibraryUsageDescription:
           "FastMet lets you choose photos for your profile picture, your package details, chat messages with your driver, and reports you file.",
+        // expo-media-library "Save to gallery" for FastMet's payment QR (add-only).
+        NSPhotoLibraryAddUsageDescription:
+          "FastMet saves FastMet's payment QR code to your photos so you can open it in your bank or e-wallet app.",
         NSCameraUsageDescription: CAMERA_PERMISSION_TEXT,
       },
     },
@@ -66,9 +69,15 @@ export default {
         // Face verification webview (getUserMedia).
         "CAMERA",
       ],
+      // expo-media-library only saves the payment QR (no permission needed on
+      // Android 10+). Its read permissions would trigger Play's photo and
+      // video permission review.
       blockedPermissions: [
         "android.permission.READ_MEDIA_IMAGES",
         "android.permission.READ_MEDIA_VIDEO",
+        "android.permission.READ_MEDIA_AUDIO",
+        "android.permission.READ_MEDIA_VISUAL_USER_SELECTED",
+        "android.permission.ACCESS_MEDIA_LOCATION",
         "android.permission.READ_EXTERNAL_STORAGE",
         "android.permission.WRITE_EXTERNAL_STORAGE",
         // expo-camera is only used to scan QR codes; nothing records audio.

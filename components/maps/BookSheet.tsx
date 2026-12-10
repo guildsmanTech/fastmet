@@ -1,6 +1,11 @@
 import TollWebViewModal from "@/components/modals/tollWebViewModal";
 import { useAppStore } from "@/store/useAppStore";
 import { ILoadVariant, IVehicleType } from "@/types/vehicle";
+import {
+  allowedVariantIds,
+  isUpgradeVehicleAllowed,
+  servicesForUpgrade,
+} from "@/utils/helpers/cargoUpgrade";
 import { formatDate } from "@/utils/helpers/date";
 import { withoutRetiredServices } from "@/utils/helpers/waitingFee";
 import { Ionicons } from "@expo/vector-icons";
@@ -23,6 +28,7 @@ import Popover, { PopoverPlacement } from "react-native-popover-view";
 import Animated, { FadeInDown } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import BookingTypeModal from "../modals/bookingTypeModal";
+import UpgradeBanner from "../upgrade/UpgradeBanner";
 import { VehicleInfoModal } from "../modals/vehicleInfoModal";
 import LocationInputs from "./LocationInputs";
 import SheetButton from "./SheetButton";
@@ -71,6 +77,9 @@ const BookSheet = ({
 
   const services = useAppStore((state) => state.addedServices);
   const toggleService = useAppStore((state) => state.toggleService);
+  const setAddedServices = useAppStore((state) => state.setAddedServices);
+  // Cargo misdeclaration upgrade: only bigger vehicles can be picked.
+  const upgrade = useAppStore((state) => state.upgrade);
 
   const fetchBookingTypes = useAppStore((state) => state.fetchBookingTypes);
   const bookingTypesError = useAppStore((state) => state.bookingTypesError);
@@ -130,6 +139,15 @@ const BookSheet = ({
   }, [bookingType]);
 
   const handleVehicleSelect = (vehicle: IVehicleType, index: number) => {
+    const upgradeVariants = upgrade
+      ? allowedVariantIds(upgrade.allowed, vehicle._id)
+      : null;
+    if (upgradeVariants && upgradeVariants.length === 0) return;
+    const variant = upgradeVariants
+      ? (vehicle.variants.find((v) => v._id === upgradeVariants[0]) ?? null)
+      : vehicle.variants[0];
+    if (!variant) return;
+
     setSelectedVehicle({
       _id: vehicle._id,
       key: vehicle.key,
@@ -139,10 +157,21 @@ const BookSheet = ({
       freeServices: withoutRetiredServices(vehicle.freeServices),
       searchConfig: vehicle.searchConfig,
       paidServices: withoutRetiredServices(vehicle.paidServices),
-      variant: vehicle.variants[0],
+      variant,
     });
 
-    if (services.some((s) => s.key === "toll_fee") && vehicle.key === "motorcycle") {
+    if (upgrade) {
+      // The cancelled booking's services, priced for this vehicle.
+      setAddedServices(
+        servicesForUpgrade(upgrade.serviceKeys, {
+          key: vehicle.key,
+          paidServices: withoutRetiredServices(vehicle.paidServices),
+        }),
+      );
+    } else if (
+      services.some((s) => s.key === "toll_fee") &&
+      vehicle.key === "motorcycle"
+    ) {
       toggleService(services.find((s) => s.key === "toll_fee")!);
     }
 
@@ -253,6 +282,7 @@ const BookSheet = ({
           contentContainerStyle={{ paddingBottom: BUTTON_SPACE }}
         >
           <View onLayout={onMeasure(setContentH)} className="gap-4">
+            {upgrade && <UpgradeBanner />}
             <View className="gap-1 justify-center items-center">
               <View className="flex-row items-center justify-between w-full gap-2">
                 <View className="flex-row gap-1 justify-center items-center shrink">
@@ -313,13 +343,21 @@ const BookSheet = ({
                     className="py-2 w-full"
                     contentContainerStyle={{ gap: 10 }}
                   >
-                    {vehicles.map((v, index) => (
+                    {vehicles.map((v, index) => {
+                      const tooSmall =
+                        !!upgrade && !isUpgradeVehicleAllowed(upgrade.allowed, v._id);
+                      return (
                       <View key={v.key} className="relative gap-1 items-center">
                         <Pressable
                           className={`items-center gap-3 px-4 py-2 rounded-lg ${selectedVehicle?.key === v.key
                             ? "border-2 border-lightPrimary"
                             : ""
-                            }`}
+                            } ${tooSmall ? "opacity-40" : ""}`}
+                          disabled={tooSmall}
+                          accessibilityState={{ disabled: tooSmall }}
+                          accessibilityHint={
+                            tooSmall ? "Too small for this item" : undefined
+                          }
                           onPress={() => handleVehicleSelect(v, index)}
                         >
                           <Text
@@ -336,8 +374,14 @@ const BookSheet = ({
                             contentFit="contain"
                           />
                         </Pressable>
+                        {tooSmall && (
+                          <Text className="text-[10px] text-gray-400">
+                            Too small
+                          </Text>
+                        )}
                       </View>
-                    ))}
+                      );
+                    })}
                   </ScrollView>
 
                   {hasMultipleVariants && (
@@ -357,12 +401,21 @@ const BookSheet = ({
                           const isSelected =
                             selectedVehicle!.variant?.maxLoadKg ===
                             variant.maxLoadKg;
+                          // Upgrade: only variants heavier than the cancelled one.
+                          const tooSmall =
+                            !!upgrade &&
+                            !allowedVariantIds(
+                              upgrade.allowed,
+                              selectedVehicle!._id,
+                            ).includes(variant._id);
 
                           return (
                             <Pressable
                               key={variant.maxLoadKg}
                               className={`px-5 py-3 rounded-xl ${isSelected ? "bg-lightPrimary" : "bg-gray-200"
-                                }`}
+                                } ${tooSmall ? "opacity-40" : ""}`}
+                              disabled={tooSmall}
+                              accessibilityState={{ disabled: tooSmall }}
                               onPress={() =>
                                 handleVariantSelect(variant, index)
                               }

@@ -222,7 +222,7 @@ export type Booking = {
   cancellationReason?:
     | "no_show_client"
     | "no_show_driver"
-    | "cargo_mismatch"
+    | "cargo_misdeclaration"
     | "suspicious_booking"
     | "verification_timeout"
     | "other"
@@ -265,6 +265,23 @@ export type Booking = {
    * (status "pending"). Request list only.
    */
   awaitingTripStart?: boolean;
+  /**
+   * Cancelled for a cargo misdeclaration: the client's one chance to book the
+   * same trip with a bigger vehicle. Null on other bookings.
+   */
+  upgrade?: BookingUpgrade | null;
+  /** The cancelled booking this one replaced with a bigger vehicle. */
+  upgradeOf?: string | null;
+};
+
+export type BookingUpgrade = {
+  /** ISO; null when no bigger vehicle was available. */
+  until: string | null;
+  /** Server-computed when the booking was read; check `until` too. */
+  open: boolean;
+  /** The bigger booking, once the client upgraded. */
+  bookingId: string | null;
+  declined: boolean;
 };
 
 export type ActiveBooking = Booking & {driver: Driver};
@@ -325,6 +342,8 @@ export type RequestBooking = {
   driverQr?: string;
   /** The first driver to offer gets the booking. */
   autoAccept: boolean;
+  /** Cargo misdeclaration upgrade: the cancelled booking this one replaces. */
+  upgradeOf?: string;
 };
 
 /** The driver behind a scanned QR, and whether they can take the booking. */

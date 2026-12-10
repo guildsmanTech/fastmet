@@ -13,7 +13,10 @@ import {useAfterModalDismiss} from "@/hooks/useAfterModalDismiss";
 import {useAuth} from "@/hooks/useAuth";
 import {useDrawerFallbackBack} from "@/hooks/useDrawerFallbackBack";
 import api, {performLogout} from "@/lib/axios";
+import {queryClient} from "@/lib/queryClient";
+import {outstandingFeesQueryOptions} from "@/queries/feeQueries";
 import {useAppStore} from "@/store/useAppStore";
+import {openFeeScreen} from "@/utils/helpers/fees";
 import {pushOnce} from "@/utils/helpers/navigation";
 import {Ionicons} from "@expo/vector-icons";
 import * as Notifications from "expo-notifications";
@@ -332,9 +335,43 @@ const Settings = () => {
     }
   };
 
+  // Blocked by an unpaid cargo fee: open it (or notice it was paid since).
+  const openUnpaidFee = async () => {
+    try {
+      const {fees} = await queryClient.fetchQuery(outstandingFeesQueryOptions);
+      const fee = fees[0];
+      if (fee) {
+        openFeeScreen(fee.id);
+        return;
+      }
+      void loadDeletionEligibility();
+      Toast.show({
+        type: "info",
+        text1: "No fee to pay",
+        text2: "Your fee was already settled. Try deleting again.",
+        topOffset: TOAST_TOP_OFFSET,
+      });
+    } catch (error) {
+      console.error("Error loading outstanding fees:", error);
+      Toast.show({
+        type: "error",
+        text1: "Couldn't load your fee",
+        text2: "Check your connection and try again.",
+        topOffset: TOAST_TOP_OFFSET,
+      });
+    }
+  };
+
   const handleOpenDelete = () => {
     if (eligibilityLoading) return;
     if (!canDelete) {
+      if (eligibility?.reason === "unpaid_fee") {
+        Alert.alert("Cannot Delete Account", deleteBlockedMessage, [
+          {text: "OK", style: "cancel"},
+          {text: "View fee", onPress: () => void openUnpaidFee()},
+        ]);
+        return;
+      }
       Alert.alert("Cannot Delete Account", deleteBlockedMessage);
       return;
     }

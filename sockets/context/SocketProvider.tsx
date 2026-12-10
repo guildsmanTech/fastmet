@@ -44,6 +44,7 @@ import {
 } from "../handlers/booking";
 import {forceLogout} from "../handlers/account";
 import {serviceAreasUpdated} from "../handlers/serviceAreas";
+import {clientFeesChanged} from "../handlers/fees";
 import {profileUpdated} from "../handlers/profile";
 import {receiveMessage} from "../handlers/chat";
 import {supportEvents} from "../handlers/support";
@@ -222,6 +223,7 @@ export default function SocketProvider({
     const cleanupServiceAreasUpdated = serviceAreasUpdated(socket);
     const cleanupSupportEvents = supportEvents(socket);
     const cleanupProfileUpdated = profileUpdated(socket);
+    const cleanupClientFeesChanged = clientFeesChanged(socket);
 
     return () => {
       disposed = true;
@@ -257,6 +259,7 @@ export default function SocketProvider({
       cleanupServiceAreasUpdated();
       cleanupSupportEvents();
       cleanupProfileUpdated();
+      cleanupClientFeesChanged();
       socket.disconnect();
     };
   }, [socket, token, updateBlocked]);

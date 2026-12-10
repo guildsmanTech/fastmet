@@ -1,11 +1,13 @@
 import {fetchAuthMeta} from "@/api/auth";
 import {LaunchStatus} from "@/api/launch";
 import {useAuth} from "@/hooks/useAuth";
+import {outstandingFeesQueryOptions} from "@/queries/feeQueries";
 import {
   launchStatusQueryOptions,
   useLaunchStatus,
 } from "@/queries/launchQueries";
 import {ApprovalStatus} from "@/store/slices/authSlice";
+import type {ClientFee} from "@/types/fee";
 import {BOOKING_QUOTE_KEY} from "@/hooks/useBookingQuote";
 import {useAppStore} from "@/store/useAppStore";
 import {isLaunchPending} from "@/utils/helpers/launch";
@@ -17,6 +19,7 @@ import React, {useState} from "react";
 import {ActivityIndicator, Pressable, Text, View} from "react-native";
 import {useSafeAreaInsets} from "react-native-safe-area-context";
 import Toast from "react-native-toast-message";
+import FeeDueModal from "../fees/FeeDueModal";
 import LaunchPendingModal from "../modals/launchPendingModal";
 import NotLoggedInModal from "../modals/notLoggedInModal";
 import {TOAST_TOP_OFFSET} from "@/config/toastOffset";
@@ -28,6 +31,7 @@ const SheetButton = ({next, isLast}: {next: () => void; isLast?: boolean}) => {
   const [checkingStatus, setCheckingStatus] = useState(false);
   const [showLaunchModal, setShowLaunchModal] = useState(false);
   const [launchAt, setLaunchAt] = useState<string | null>(null);
+  const [feeDue, setFeeDue] = useState<ClientFee | null>(null);
   const {isLoggedIn} = useAuth();
   useLaunchStatus(isLoggedIn);
 
@@ -72,8 +76,29 @@ const SheetButton = ({next, isLast}: {next: () => void; isLast?: boolean}) => {
     }
   };
 
-  // Last check, so people can finish their profile and verification first.
+  /** The first open cargo misdeclaration fee, or null (also when the check fails). */
+  const checkOutstandingFee = async (): Promise<ClientFee | null> => {
+    setCheckingStatus(true);
+    try {
+      const {fees} = await queryClient.fetchQuery(outstandingFeesQueryOptions);
+      return fees[0] ?? null;
+    } catch (error) {
+      // Don't block on a failed check: the server refuses the booking too
+      // (FEE_UNPAID), and the booking screen shows the fee then.
+      console.warn("Outstanding fee check failed:", error);
+      return null;
+    } finally {
+      setCheckingStatus(false);
+    }
+  };
+
+  // Last checks, so people can finish their profile and verification first.
   const nextIfLaunched = async () => {
+    const fee = await checkOutstandingFee();
+    if (fee) {
+      setFeeDue(fee);
+      return;
+    }
     const launch = await checkLaunchStatus();
     if (launch && isLaunchPending(launch)) {
       setLaunchAt(launch.launchAt);
@@ -228,6 +253,7 @@ const SheetButton = ({next, isLast}: {next: () => void; isLast?: boolean}) => {
         launchAt={launchAt}
         onClose={() => setShowLaunchModal(false)}
       />
+      <FeeDueModal fee={feeDue} onClose={() => setFeeDue(null)} />
     </View>
   );
 };

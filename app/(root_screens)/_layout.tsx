@@ -35,6 +35,12 @@ export default function RootScreenLayout() {
         }}
       />
       <Stack.Screen
+        name="fees/[id]"
+        options={{
+          title: "Fee Payment",
+        }}
+      />
+      <Stack.Screen
         name="booking"
         options={{
           title: "Book",

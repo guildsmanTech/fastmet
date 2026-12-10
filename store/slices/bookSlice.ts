@@ -1,3 +1,4 @@
+import type {UpgradeOffer, UpgradeOption} from "@/api/cargoUpgrade";
 import type {LocationDetails, RouteData, WaitingFeeTerms} from "@/types/book";
 import {SelectedVehicle, Service} from "@/types/vehicle";
 import {deriveDefaultBookingType} from "@/utils/helpers/bookingType";
@@ -10,6 +11,18 @@ export type Type = "asap" | "pooling" | "schedule";
 export type BookingType = {
   type: Type;
   value: string;
+};
+
+/** A cargo misdeclaration upgrade being booked (from `startUpgrade`). */
+export type UpgradeDraft = {
+  fromBookingId: string;
+  fromRef: string;
+  /** ISO end of the window. */
+  until: string;
+  /** Only these vehicles and variants can be picked. */
+  allowed: UpgradeOption[];
+  /** The cancelled booking's services, re-applied to the vehicle chosen. */
+  serviceKeys: {key: string; quantity: number}[];
 };
 
 export interface BookSlice {
@@ -35,6 +48,7 @@ export interface BookSlice {
   photos: string[];
 
   addedServices: Service[];
+  setAddedServices: (services: Service[]) => void;
   toggleService: (service: Service) => void;
   updateServiceQuantity: (
     serviceKey: string,
@@ -82,6 +96,12 @@ export interface BookSlice {
   setPhoto: (photo: string) => void;
   removePhoto: (photo: string) => void;
 
+  upgrade: UpgradeDraft | null;
+  /** Fills the booking with the cancelled one's details; the vehicle is picked again. */
+  startUpgrade: (offer: UpgradeOffer) => void;
+  /** Leaves upgrade mode; the details stay so the client can book normally. */
+  cancelUpgrade: () => void;
+
   clearStates: () => void;
 }
 
@@ -125,6 +145,9 @@ export const createBookSlice: StateCreator<
   itemType: null,
   photos: [],
   addedServices: [],
+  upgrade: null,
+
+  setAddedServices: (services) => set({addedServices: services}),
 
   // Prices are never computed here: changing services only changes the
   // selection, and the quote hook asks the server for the new total.
@@ -248,6 +271,31 @@ export const createBookSlice: StateCreator<
   setPaymentMethod: (method) => set({paymentMethod: method}),
   setPaidBy: (paidBy) => set({paidBy}),
 
+  startUpgrade: (offer) =>
+    set((state) => ({
+      pickUp: {...offer.prefill.pickUp},
+      dropOff: {...offer.prefill.dropOff},
+      // ASAP by default, like a new booking; the client can change it.
+      bookingType: deriveDefaultBookingType(state.bookingTypes),
+      selectedVehicle: null,
+      routeData: EMPTY_ROUTE_DATA,
+      ...EMPTY_QUOTE,
+      note: offer.prefill.note,
+      itemType: offer.prefill.itemType,
+      photos: [...offer.prefill.photos],
+      paymentMethod: offer.prefill.paymentMethod,
+      paidBy: offer.prefill.paidBy,
+      addedServices: [],
+      upgrade: {
+        fromBookingId: offer.bookingId,
+        fromRef: offer.bookingRef,
+        until: offer.until,
+        allowed: offer.allowed,
+        serviceKeys: offer.prefill.addedServices,
+      },
+    })),
+  cancelUpgrade: () => set({upgrade: null}),
+
   clearStates: () =>
     set((state) => ({
       pickUp: null,
@@ -262,5 +310,6 @@ export const createBookSlice: StateCreator<
       paymentMethod: "cash",
       paidBy: "sender",
       addedServices: [],
+      upgrade: null,
     })),
 });

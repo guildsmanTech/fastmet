@@ -2,6 +2,7 @@ import { NotificationContent } from "@/components/NotifContentUI";
 import { useMarkNotificationAsRead } from "@/mutations/notification";
 import { useNotificationById } from "@/queries/notification";
 import { formatDate } from "@/utils/helpers/date";
+import { openFeeScreen } from "@/utils/helpers/fees";
 import { navigateToReportDetail } from "@/utils/helpers/notificationRouting";
 import { getNotificationConfig, NotificationAction } from "@/utils/notification";
 import { Ionicons } from "@expo/vector-icons";
@@ -52,18 +53,23 @@ const NotifViewer = () => {
 
   const config = getNotificationConfig(notification.type);
   const reportId = notification.data?.reportId as string | undefined;
+  const feeId = notification.data?.feeId as string | undefined;
 
   const runAction = (action: NotificationAction) => {
     if ("opensReport" in action) {
       if (reportId) navigateToReportDetail(reportId);
       return;
     }
+    if ("opensFee" in action) {
+      if (feeId) openFeeScreen(feeId);
+      return;
+    }
     router.dismissTo(action.href);
   };
+  const actionUsable = (action: NotificationAction) =>
+    "opensReport" in action ? !!reportId : "opensFee" in action ? !!feeId : true;
   const action =
-    config.action && ("opensReport" in config.action ? !!reportId : true)
-      ? config.action
-      : undefined;
+    config.action && actionUsable(config.action) ? config.action : undefined;
 
   return (
     <ScrollView

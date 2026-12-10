@@ -263,6 +263,16 @@ function ReportCard({report}: {report: Report}) {
         </Text>
 
         <View className="flex-row items-center gap-3">
+          {report.resolution?.fee && (
+            <View className="flex-row items-center gap-1">
+              <Ionicons name="receipt-outline" size={13} color="#DC2626" />
+
+              <Text className="text-xs font-medium text-red-600">
+                Fee ₱{report.resolution.fee.amount.toLocaleString("en-US")}
+              </Text>
+            </View>
+          )}
+
           {report.resolution && report.resolution.penalty !== "none" && (
             <View className="flex-row items-center gap-1">
               <Ionicons name="shield-outline" size={13} color="#DC2626" />

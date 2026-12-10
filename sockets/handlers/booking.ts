@@ -2,6 +2,8 @@ import {queryClient} from "@/lib/queryClient";
 import {useAppStore} from "@/store/useAppStore";
 import {useDriverLocationStore} from "@/store/useDriverLocationStore";
 import {useRatingPromptStore} from "@/store/useRatingPromptStore";
+import {useUpgradePromptStore} from "@/store/useUpgradePromptStore";
+import {isUpgradeWindowOpen} from "@/utils/helpers/cargoUpgrade";
 import {
   AutoAcceptUpdatedPayload,
   Booking,
@@ -654,8 +656,23 @@ export const bookingCancelled = (socket: Socket) => {
     bookingId?: string;
     reason?: string;
     message?: string;
+    /** Cargo misdeclaration: end of the upgrade window, null when none. */
+    upgradeUntil?: string | null;
   }) => {
     syncCancelled(payload?.bookingId);
+
+    // Ask right away; the toast would only repeat it.
+    if (
+      payload?.reason === "cargo_misdeclaration" &&
+      payload.bookingId &&
+      isUpgradeWindowOpen(payload.upgradeUntil)
+    ) {
+      useUpgradePromptStore.getState().show({
+        bookingId: payload.bookingId,
+        until: payload.upgradeUntil!,
+      });
+      return;
+    }
 
     Toast.show({
       type: "info",
@@ -663,8 +680,8 @@ export const bookingCancelled = (socket: Socket) => {
       text2:
         payload?.reason === "no_show_client"
           ? "Driver reported you as no-show"
-          : payload?.reason === "cargo_mismatch"
-            ? "The driver reported that the item doesn't match the booking. Support will review it."
+          : payload?.reason === "cargo_misdeclaration"
+            ? "The driver reported that the item isn't as declared. Support will review it."
             : payload?.reason === "driver_unavailable"
               ? "Your driver is no longer available. Please book again."
               : payload?.message || "Driver cancelled the booking",

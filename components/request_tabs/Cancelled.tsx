@@ -17,6 +17,7 @@ import {
   View,
 } from "react-native";
 import BookingReportAction from "../BookingReportAction";
+import UpgradeCard from "../upgrade/UpgradeCard";
 import DriverProfileSheet from "../modals/DriverProfileSheet";
 import SeeMoreModalDisplay from "../modals/seeMoreModalDisplay";
 import DriverPhotoPair from "../DriverPhotoPair";
@@ -98,7 +99,15 @@ export default function CancelledRoute({ count }: { count: number }) {
               isWithinReportWindow(item.cancelledAt, reportWindowDays)
             }
             cancelledAt={item.cancelledAt!}
-            cargoMismatch={item.cancellationReason === "cargo_mismatch"}
+            cargoMisdeclaration={
+              item.cancellationReason === "cargo_misdeclaration"
+            }
+            upgrade={
+              item.cancellationReason === "cargo_misdeclaration" &&
+              item.upgrade?.open
+                ? {bookingId: item._id, until: item.upgrade.until}
+                : null
+            }
             verificationNote={VERIFICATION_NOTES[item.cancellationReason ?? ""]}
           />
         )}
@@ -181,8 +190,10 @@ type CancelledCardProps = {
   driver?: Driver;
   canReport: boolean;
   reportStatus?: "pending" | "resolved" | "dismissed" | null;
-  /** The driver cancelled at pickup: the item didn't match the booking. */
-  cargoMismatch?: boolean;
+  /** The driver cancelled at pickup: the item wasn't as declared. */
+  cargoMisdeclaration?: boolean;
+  /** Still time to book the same trip with a bigger vehicle. */
+  upgrade?: {bookingId: string; until: string | null} | null;
   /** Cancelled while support was verifying the booking. */
   verificationNote?: string;
   onPressSeeMore: () => void;
@@ -210,7 +221,8 @@ const CancelledCard = ({
   driver,
   canReport,
   reportStatus,
-  cargoMismatch,
+  cargoMisdeclaration,
+  upgrade,
   verificationNote,
   onPressSeeMore,
   onPressReport,
@@ -318,14 +330,18 @@ const CancelledCard = ({
               {formatDate(cancelledAt)}
             </Text>
           </View>
-          {cargoMismatch && (
+          {cargoMisdeclaration && (
             <View className="flex-row gap-2 p-3 mx-2 mt-3 bg-amber-50 rounded-lg border border-amber-200">
               <Ionicons name="cube-outline" size={18} color="#B45309" />
               <Text className="flex-1 text-xs leading-5 text-amber-900">
-                The driver cancelled because the item didn&apos;t match the
-                booking details. See their report in Customer Support, My
-                Reports.
+                The driver cancelled because the item wasn&apos;t as declared.
+                See their report and reply in Customer Support, My Reports.
               </Text>
+            </View>
+          )}
+          {upgrade && (
+            <View className="mx-2 mt-3">
+              <UpgradeCard bookingId={upgrade.bookingId} until={upgrade.until} />
             </View>
           )}
           {verificationNote && (

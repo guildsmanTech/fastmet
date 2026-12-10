@@ -473,9 +473,101 @@ export const NotificationContent = ({
           subtitle="Open the report to see the decision."
         />
       );
+    case NOTIFICATION_TYPES.client_fee_due:
+    case NOTIFICATION_TYPES.client_fee_rejected:
+    case NOTIFICATION_TYPES.client_fee_paid:
+    case NOTIFICATION_TYPES.client_fee_waived:
+      return <ClientFeeContent type={type} data={data} color={color} />;
     default:
       return <DefaultContent data={data} />;
   }
+};
+
+const feeAmount = (value: unknown) =>
+  typeof value === "number"
+    ? `₱${value.toLocaleString("en-PH", { maximumFractionDigits: 2 })}`
+    : null;
+
+/** Cargo misdeclaration fee: what's owed and what to do next. */
+const ClientFeeContent = ({
+  type,
+  data,
+  color,
+}: {
+  type: string;
+  data: NotifData;
+  color: string;
+}) => {
+  const amountRow: Detail = {
+    icon: "cash-outline",
+    label: "Fee",
+    value: feeAmount(data.amount),
+  };
+
+  if (type === NOTIFICATION_TYPES.client_fee_rejected) {
+    const canResubmit = data.canResubmit === true;
+    return (
+      <View className="gap-4">
+        <StatusBanner
+          icon="alert-circle"
+          color={color}
+          title="We couldn't verify your payment"
+          subtitle={
+            canResubmit
+              ? "Check the reason below and send new proof. You can't book until the fee is paid."
+              : "You can't send new proof for this fee. Contact FastMet support for help."
+          }
+        />
+        <DetailsCard
+          rows={[
+            amountRow,
+            {
+              icon: "information-circle-outline",
+              label: "Reason",
+              value: typeof data.reason === "string" ? data.reason : null,
+            },
+            {
+              icon: "chatbox-ellipses-outline",
+              label: "Note from FastMet",
+              value: typeof data.note === "string" ? data.note : null,
+            },
+          ]}
+        />
+      </View>
+    );
+  }
+
+  const banner =
+    type === NOTIFICATION_TYPES.client_fee_due
+      ? {
+          icon: "receipt" as const,
+          title: "Pay the fee to book again",
+          subtitle:
+            "The driver traveled to your pickup for an item that wasn't as declared. This fee goes to the driver. Pay it in the app by transfer to a FastMet account.",
+        }
+      : type === NOTIFICATION_TYPES.client_fee_paid
+        ? {
+            icon: "checkmark-circle" as const,
+            title: "Payment confirmed",
+            subtitle: "You can book again.",
+          }
+        : {
+            icon: "gift" as const,
+            title: "Fee waived",
+            subtitle: "Nothing to pay. You can book again.",
+          };
+
+  return (
+    <View className="gap-4">
+      <StatusBanner
+        icon={banner.icon}
+        color={color}
+        title={banner.title}
+        subtitle={banner.subtitle}
+      />
+      <DetailsCard rows={[amountRow]} />
+    </View>
+  );
 };
 
 // Ids and routing keys are not for display.

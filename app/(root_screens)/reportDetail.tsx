@@ -1,11 +1,15 @@
+import {getUpgradeOffer} from "@/api/cargoUpgrade";
 import {reportAPI} from "@/api/reports";
 import CustomKeyAvoidingView from "@/components/CustomKeyAvoid";
+import FeeLinkCard from "@/components/fees/FeeLinkCard";
+import UpgradeCard from "@/components/upgrade/UpgradeCard";
 import ImageViewer from "@/components/ImageViewer";
 import ReportPhotoSlots, {
   MIN_REPORT_PHOTOS,
 } from "@/components/support/ReportPhotoSlots";
 import ReportResolutionCard from "@/components/support/ReportResolutionCard";
 import {useReplyToReportMutation} from "@/mutations/reportMutation";
+import {upgradeOfferKey} from "@/utils/helpers/upgradeFlow";
 import {Ionicons} from "@expo/vector-icons";
 import {useHeaderHeight} from "@react-navigation/elements";
 import {useQuery} from "@tanstack/react-query";
@@ -52,6 +56,23 @@ export default function ReportDetailScreen() {
 
   const report = data?.report;
   const replyMutation = useReplyToReportMutation();
+
+  // Cargo misdeclaration against this client: still time to book bigger?
+  // The server answers 409 once it isn't, and the card stays hidden.
+  const upgradeBookingId =
+    report &&
+    report.category === "cargo_misdeclaration" &&
+    report.status === "pending" &&
+    report.reportedAgainst === "client"
+      ? (report.bookingId?._id ?? null)
+      : null;
+  const {data: upgradeOffer, refetch: refetchUpgradeOffer} = useQuery({
+    queryKey: upgradeOfferKey(upgradeBookingId ?? ""),
+    queryFn: () => getUpgradeOffer(upgradeBookingId!),
+    enabled: !!upgradeBookingId,
+    retry: false,
+    staleTime: 0,
+  });
 
   const handleSubmitReply = () => {
     if (!replyMessage.trim()) {
@@ -185,6 +206,23 @@ export default function ReportDetailScreen() {
               Report ID: {report.reportId}
             </Text>
           </View>
+
+          {upgradeBookingId && upgradeOffer && (
+            <View className="mb-4">
+              <UpgradeCard
+                bookingId={upgradeBookingId}
+                until={upgradeOffer.until}
+                onDone={() => void refetchUpgradeOffer()}
+              />
+            </View>
+          )}
+
+          {report.resolution?.fee && (
+            <FeeLinkCard
+              feeId={report.resolution.fee.id}
+              amount={report.resolution.fee.amount}
+            />
+          )}
 
           {/* Booking Info */}
           <View className="p-4 mb-4 bg-white rounded-xl">

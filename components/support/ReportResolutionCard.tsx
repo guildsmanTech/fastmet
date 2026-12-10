@@ -42,6 +42,9 @@ function penaltyText(
     case "deactivation":
       return "Your account has been deactivated. Contact support if you think this is a mistake.";
     default:
+      if (resolution.fee) {
+        return `You owe a ₱${resolution.fee.amount.toLocaleString("en-US")} fee for the driver's trip. You can book again once it's paid.`;
+      }
       return viewer === "reported" && resolution.decision === "upheld"
         ? "No penalty this time. Please follow FastMet's rules on every booking."
         : null;
@@ -56,7 +59,7 @@ export default function ReportResolutionCard({
   viewer: "reporter" | "reported";
 }) {
   const penalty = penaltyText(resolution, viewer);
-  const isPenalty = resolution.penalty !== "none";
+  const isPenalty = resolution.penalty !== "none" || !!resolution.fee;
 
   return (
     <View className="p-4 mb-4 bg-gray-900 rounded-xl">
