@@ -16,6 +16,7 @@ import {
   formatLocation,
   formatMeters,
   getFastCurrentPosition,
+  reverseGeocode,
 } from "@/utils/helpers/location";
 import { invalidateServiceAreas } from "@/utils/helpers/pickupArea";
 import {
@@ -23,7 +24,6 @@ import {
   pushToArray,
   RECENT_PLACE_KEY,
 } from "@/utils/helpers/recentPlaceStorage";
-import { fetchWithTimeout } from "@/utils/helpers/network";
 import * as Contacts from "expo-contacts";
 import * as Location from "expo-location";
 import { router } from "expo-router";
@@ -126,29 +126,6 @@ function showValidationError(message: string) {
       text2: message,
       position: "top",
     });
-  }
-}
-
-async function reverseGeocode(
-  lat: number,
-  lng: number,
-): Promise<{ name: string; address: string } | null> {
-  try {
-    const response = await fetchWithTimeout(
-      `https://maps.googleapis.com/maps/api/geocode/json?latlng=${lat},${lng}&key=${GOOGLE_MAPS_API_KEY}`,
-    );
-    const data = await response.json();
-    if (data.results && data.results.length > 0) {
-      const result = data.results[0];
-      return {
-        name: result.address_components?.[0]?.long_name || "Dropped pin",
-        address: result.formatted_address || "Unknown address",
-      };
-    }
-    return null;
-  } catch (error) {
-    console.error("Reverse geocode error:", error);
-    return null;
   }
 }
 

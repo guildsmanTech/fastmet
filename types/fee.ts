@@ -1,8 +1,11 @@
-// Cargo misdeclaration fees (backend services/clientFee). A client found at
-// fault owes a fee for the driver's trip, paid by bank transfer to a FastMet
-// account. New bookings are blocked until it's paid or waived.
+// Client fees (backend services/clientFee): a cargo misdeclaration the
+// client was found at fault for, or a drop-off re-pin after the sender
+// already paid. Paid by bank transfer to a FastMet account; it goes to the
+// driver. New bookings are blocked until it's paid or waived.
 
 export type ClientFeeStatus = "unpaid" | "pending_review" | "paid" | "waived";
+
+export type ClientFeeKind = "cargo_misdeclaration" | "wrong_pin";
 
 export type PaymentAccountKind = "bank" | "ewallet";
 
@@ -19,11 +22,13 @@ export type PaymentAccount = {
 export type ClientFee = {
   id: string;
   feeRef: string;
+  kind: ClientFeeKind;
   amount: number;
   status: ClientFeeStatus;
   bookingId: string;
   bookingRef: string | null;
-  reportId: string;
+  /** The report that decided it; null for a re-pin fee. */
+  reportId: string | null;
   createdAt: string;
   submittedAt: string | null;
   paidAt: string | null;

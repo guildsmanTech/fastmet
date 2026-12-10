@@ -1,5 +1,31 @@
 import {LocationDetails} from "@/types/book";
+import {GOOGLE_MAPS_API_KEY} from "@/utils/constants";
+import {fetchWithTimeout} from "@/utils/helpers/network";
 import * as Location from "expo-location";
+
+/** Place name and address of a map point (Google Geocoding), or null. */
+export async function reverseGeocode(
+  lat: number,
+  lng: number,
+): Promise<{name: string; address: string} | null> {
+  try {
+    const response = await fetchWithTimeout(
+      `https://maps.googleapis.com/maps/api/geocode/json?latlng=${lat},${lng}&key=${GOOGLE_MAPS_API_KEY}`,
+    );
+    const data = await response.json();
+    if (data.results && data.results.length > 0) {
+      const result = data.results[0];
+      return {
+        name: result.address_components?.[0]?.long_name || "Dropped pin",
+        address: result.formatted_address || "Unknown address",
+      };
+    }
+    return null;
+  } catch (error) {
+    console.error("Reverse geocode error:", error);
+    return null;
+  }
+}
 
 /**
  * Current device position, fast: uses the OS's cached fix when it's recent and

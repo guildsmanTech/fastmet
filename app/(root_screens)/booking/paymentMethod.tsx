@@ -18,7 +18,7 @@ import {rewardKeys} from "@/queries/rewardQueries";
 import {useSocket} from "@/sockets/context/SocketProvider";
 import {useAppStore} from "@/store/useAppStore";
 import {Booking, DriverQrPreviewInput, RequestBooking} from "@/types/book";
-import {ClientFeeStatus, FEE_UNPAID_CODE} from "@/types/fee";
+import {ClientFeeKind, ClientFeeStatus, FEE_UNPAID_CODE} from "@/types/fee";
 import {invalidateFees} from "@/queries/feeQueries";
 import {IssuedReward} from "@/types/voucher";
 import {STATIC_IMAGES} from "@/utils/constants";
@@ -168,6 +168,7 @@ export default function PaymentMethod() {
     id: string;
     amount: number;
     status: ClientFeeStatus;
+    kind?: ClientFeeKind;
   } | null>(null);
 
   const openConfirm = () => {
@@ -592,19 +593,21 @@ export default function PaymentMethod() {
       feeId?: string;
       amount?: number;
       status?: ClientFeeStatus;
+      kind?: ClientFeeKind;
     }) => {
       clearSubmitTimeout();
       setLoading(false);
       isSubmittingRef.current = false;
       lastBookingRefRef.current = null;
 
-      // A cargo misdeclaration fee is owed: show it instead of a toast.
+      // A client fee is owed: show it instead of a toast.
       if (data.code === FEE_UNPAID_CODE && data.feeId) {
         invalidateFees();
         setFeeDue({
           id: data.feeId,
           amount: data.amount ?? 0,
           status: data.status ?? "unpaid",
+          kind: data.kind,
         });
         return;
       }

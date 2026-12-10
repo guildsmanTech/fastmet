@@ -174,7 +174,8 @@ export default function CompletedRoute({ count }: { count: number }) {
             amount={
               item.routeData.totalPrice +
               (item.tipAmount ?? 0) +
-              waitingFeeTotal(item.waitingFee)
+              waitingFeeTotal(item.waitingFee) +
+              (item.wrongPinFee ?? 0)
             }
             isCash={item.paymentMethod === "cash"}
             completedTime={item.completedAt}
@@ -678,6 +679,7 @@ function SeeMoreModal({
             voucherApplied={data.voucherApplied}
             tipAmount={data.tipAmount}
             waitingFee={data.waitingFee}
+            wrongPinFee={data.wrongPinFee}
           />
 
           {/* Delivery Proof Images */}

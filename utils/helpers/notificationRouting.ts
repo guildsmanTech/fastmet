@@ -1,8 +1,10 @@
-import {getBookingOffers} from "@/api/book";
+import {getBookingById, getBookingOffers} from "@/api/book";
 import {queryClient} from "@/lib/queryClient";
 import {invalidateFees} from "@/queries/feeQueries";
 import {PENDING_REPORTS_AGAINST_ME_KEY} from "@/queries/reportQueries";
 import {useAppStore} from "@/store/useAppStore";
+import {useWrongPinPromptStore} from "@/store/useWrongPinPromptStore";
+import {actionableStage} from "@/utils/helpers/wrongPin";
 import {pushOnce} from "@/utils/helpers/navigation";
 import {openFeeScreen} from "@/utils/helpers/fees";
 import {openChat} from "@/utils/helpers/openChat";
@@ -98,7 +100,7 @@ async function openOfferedBooking(
  * - "chat": Navigate to the conversation
  * - "supportChat": Open the FastMet Support chat
  * - "reportDetail": Navigate to a filed or received report
- * - "clientFee": The fee payment screen (cargo misdeclaration fee)
+ * - "clientFee": The fee payment screen (cargo misdeclaration or re-pin fee)
  * - default: Navigate to generic notification viewer
  */
 function reportIdFrom(data: NotificationData): string | undefined {
@@ -125,6 +127,29 @@ export function navigateToReportDetail(reportId: string): void {
       // navigation not ready — ignore
     }
   }, 0);
+}
+
+/**
+ * A wrong pin push: asks the client right away if the report still waits for
+ * them. The live map behind it shows the report either way.
+ */
+async function promptWrongPin(bookingId: string): Promise<void> {
+  try {
+    const booking = await queryClient.fetchQuery({
+      queryKey: ["userBooking", bookingId],
+      queryFn: () => getBookingById(bookingId),
+    });
+    const stage = actionableStage(booking);
+    const prompts = useWrongPinPromptStore.getState();
+    if (stage && !prompts.prompt) {
+      prompts.show({bookingId, stage, step: "ask"});
+    }
+  } catch (err) {
+    console.warn("[wrongPin] could not load the booking for the prompt", {
+      bookingId,
+      err,
+    });
+  }
 }
 
 export function handleNotificationEntry(
@@ -156,17 +181,24 @@ export function handleNotificationEntry(
     }
     return;
   }
-  // Waiting fee started / waived at a stop → the booking's live map (it
-  // leaves on its own if the booking has ended since).
+  // Waiting fee, continuance and wrong pin updates → the booking's live map
+  // (it leaves on its own if the booking has ended since).
   const mapBookingTypes = new Set([
     "waiting_fee_started",
     "waiting_fee_waived",
     "booking_needs_continuance",
     "driver_reassigned",
     "continuance_handover_completed",
+    "wrong_pin_reported",
+    "wrong_pin_approved",
+    "wrong_pin_rejected",
+    "wrong_pin_repinned",
   ]);
   if (type && mapBookingTypes.has(type)) {
     const bookingId = data.bookingId as string | undefined;
+    if (bookingId && (type === "wrong_pin_reported" || type === "wrong_pin_approved")) {
+      void promptWrongPin(bookingId);
+    }
     if (bookingId) {
       setTimeout(() => {
         try {

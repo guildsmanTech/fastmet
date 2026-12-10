@@ -1,4 +1,5 @@
 import WaitingFeeBanner from "@/components/WaitingFeeBanner";
+import WrongPinNotice from "@/components/wrongPin/WrongPinNotice";
 import {waitingFeeTotal} from "@/utils/helpers/waitingFee";
 import CancelBookingButton from "@/components/CancelBookingButton";
 import DriverWorkloadNotice from "@/components/DriverWorkloadNotice";
@@ -182,9 +183,12 @@ const ActiveCard = ({
     driver,
     bookingType,
   } = booking;
-  // Fare + tip + waiting fee so far: what the customer pays the driver.
+  // Fare + tip + waiting fee so far + re-pin fee: what the customer pays the driver.
   const amount =
-    totalPrice + (booking.tipAmount ?? 0) + waitingFeeTotal(booking.waitingFee);
+    totalPrice +
+    (booking.tipAmount ?? 0) +
+    waitingFeeTotal(booking.waitingFee) +
+    (booking.wrongPinFee ?? 0);
 
   const isCash = paymentMethod === "cash";
 
@@ -396,6 +400,7 @@ const ActiveCard = ({
             </View>
 
             <WaitingFeeBanner booking={booking} compact />
+            <WrongPinNotice booking={booking} />
 
             <Pressable
               className="justify-center items-center mt-6 active:scale-105"

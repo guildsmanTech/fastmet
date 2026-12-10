@@ -473,6 +473,41 @@ export const NotificationContent = ({
           subtitle="Open the report to see the decision."
         />
       );
+    case NOTIFICATION_TYPES.wrong_pin_reported:
+      return notice(
+        "location",
+        `Your driver can't find the ${stopWord(data)}`,
+        "Open your active booking to move the pin or tell us it's correct. Support decides if there's no answer in time.",
+        wrongPinRows(data),
+      );
+    case NOTIFICATION_TYPES.wrong_pin_approved:
+      return notice(
+        "location",
+        `Move your ${stopWord(data)} pin`,
+        "Support found the pin in the wrong place. Open your active booking and move it so your driver can continue.",
+        wrongPinRows(data),
+      );
+    case NOTIFICATION_TYPES.wrong_pin_rejected:
+      return notice(
+        "checkmark-circle",
+        `Your ${stopWord(data)} pin is correct`,
+        "Support checked it. Your driver will continue to it.",
+        wrongPinRows(data),
+      );
+    case NOTIFICATION_TYPES.wrong_pin_repinned:
+      return notice(
+        "navigate",
+        `Support moved your ${stopWord(data)} pin`,
+        "Your driver is going to the new place. A re-pin fee, if any, shows on your booking.",
+        wrongPinRows(data),
+      );
+    case NOTIFICATION_TYPES.wrong_pin_cancelled:
+      return notice(
+        "close-circle",
+        "Your driver cancelled",
+        "The pickup pin was wrong and wasn't fixed in time. You weren't charged, and any voucher you used is available again.",
+        wrongPinRows(data),
+      );
     case NOTIFICATION_TYPES.client_fee_due:
     case NOTIFICATION_TYPES.client_fee_rejected:
     case NOTIFICATION_TYPES.client_fee_paid:
@@ -483,12 +518,29 @@ export const NotificationContent = ({
   }
 };
 
+/** "pickup" / "drop-off" for a wrong pin notification (`data.stage`). */
+const stopWord = (data: NotifData) =>
+  data.stage === "dropoff" ? "drop-off" : "pickup";
+
+const wrongPinRows = (data: NotifData): Detail[] => [
+  {
+    icon: "location-outline",
+    label: "Stop",
+    value:
+      data.stage === "pickup"
+        ? "Pickup"
+        : data.stage === "dropoff"
+          ? "Drop-off"
+          : null,
+  },
+];
+
 const feeAmount = (value: unknown) =>
   typeof value === "number"
     ? `₱${value.toLocaleString("en-PH", { maximumFractionDigits: 2 })}`
     : null;
 
-/** Cargo misdeclaration fee: what's owed and what to do next. */
+/** Client fee (cargo misdeclaration or re-pin): what's owed and what to do next. */
 const ClientFeeContent = ({
   type,
   data,

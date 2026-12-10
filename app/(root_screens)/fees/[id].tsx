@@ -211,7 +211,9 @@ function FeeSummary({fee}: {fee: ClientFee}) {
             ? "FastMet waived this fee. You don't need to pay it, and you can book again."
             : fee.status === "pending_review"
               ? "We're checking your transfer. You can book again once it's confirmed. We'll notify you."
-              : `The item on booking ${fee.bookingRef ?? ""} wasn't as declared, so the driver's trip to the pickup was wasted. This fee goes to the driver. You can book again once it's paid.`}
+              : fee.kind === "wrong_pin"
+                ? `The drop-off pin on booking ${fee.bookingRef ?? ""} was moved after the fare was paid. This fee pays the driver for the extra distance. You can book again once it's paid.`
+                : `The item on booking ${fee.bookingRef ?? ""} wasn't as declared, so the driver's trip to the pickup was wasted. This fee goes to the driver. You can book again once it's paid.`}
       </Text>
     </View>
   );

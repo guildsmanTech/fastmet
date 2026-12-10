@@ -21,6 +21,7 @@ import PushAnnouncementViewer from "@/components/PushAnnouncementViewer";
 import SupportChatFab from "@/components/support/SupportChatFab";
 import UpdateGate from "@/components/UpdateGate";
 import UpgradePromptGate from "@/components/upgrade/UpgradePromptGate";
+import WrongPinGate from "@/components/wrongPin/WrongPinGate";
 import {iosToastTopOffset, toastConfig} from "@/config/toastConfig";
 import {useAuth} from "@/hooks/useAuth";
 import {useSyncAuthMeta} from "@/hooks/useSyncAuthMeta";
@@ -193,6 +194,8 @@ export default Sentry.wrap(function RootLayout() {
             <PushAnnouncementViewer />
             {/* Driver cancelled for a cargo misdeclaration: upgrade or keep cancelled. */}
             <UpgradePromptGate />
+            {/* Driver reported a wrong pin: move it or say it's correct. */}
+            <WrongPinGate />
             <OfflineBanner />
             <Toast
               config={toastConfig}

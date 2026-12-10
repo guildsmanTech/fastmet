@@ -7,13 +7,14 @@ import {Modal, Platform, Pressable, Text, View} from "react-native";
 
 /**
  * Shown instead of booking while the client (or a linked account) owes a
- * cargo misdeclaration fee. The server refuses the booking too (FEE_UNPAID).
+ * client fee (cargo misdeclaration or re-pin). The server refuses the
+ * booking too (FEE_UNPAID).
  */
 const FeeDueModal = ({
   fee,
   onClose,
 }: {
-  fee: Pick<ClientFee, "id" | "amount" | "status"> | null;
+  fee: (Pick<ClientFee, "id" | "amount" | "status"> & {kind?: ClientFee["kind"]}) | null;
   onClose: () => void;
 }) => {
   const checking = fee?.status === "pending_review";
@@ -56,7 +57,9 @@ const FeeDueModal = ({
             {fee
               ? checking
                 ? `You can book again once we confirm your ${formatPhp(fee.amount)} payment. We'll notify you.`
-                : `A driver's trip was wasted because an item wasn't as declared. Pay the ${formatPhp(fee.amount)} fee to book again.`
+                : fee.kind === "wrong_pin"
+                  ? `You have a ${formatPhp(fee.amount)} re-pin fee for the extra distance your driver went. Pay it to book again.`
+                  : `A driver's trip was wasted because an item wasn't as declared. Pay the ${formatPhp(fee.amount)} fee to book again.`
               : ""}
           </Text>
 

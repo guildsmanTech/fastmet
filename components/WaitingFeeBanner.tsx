@@ -7,6 +7,7 @@ import {
   runningWaitingStage,
   waitingFeeTotal,
 } from "@/utils/helpers/waitingFee";
+import {isOpenWrongPin} from "@/utils/helpers/wrongPin";
 import {Ionicons} from "@expo/vector-icons";
 import React from "react";
 import {Text, View} from "react-native";
@@ -14,7 +15,7 @@ import {Text, View} from "react-native";
 type Props = {
   booking: Pick<
     Booking,
-    "status" | "waitingFeeTerms" | "waitingFee" | "paidBy"
+    "status" | "waitingFeeTerms" | "waitingFee" | "paidBy" | "wrongPin"
   >;
   /** Smaller layout for list cards. */
   compact?: boolean;
@@ -98,7 +99,10 @@ export default function WaitingFeeBanner({booking, compact = false}: Props) {
 
   let title: string;
   let detail: string;
-  if (state.paused) {
+  if (state.paused && isOpenWrongPin(booking.wrongPin?.[running.stage])) {
+    title = `Waiting fee paused at the ${place}`;
+    detail = "Paused while the pin is checked. Nothing is added meanwhile.";
+  } else if (state.paused) {
     title = `Waiting fee paused at the ${place}`;
     detail =
       state.phase === "free"

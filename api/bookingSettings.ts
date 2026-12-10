@@ -10,6 +10,8 @@ export type BookingSettingsSnapshot = {
   maxTip: number;
   /** Warn when a map pin is farther than this (meters) from the nearest road. */
   offRoadThresholdMeters: number;
+  /** Farthest a re-pinned stop may move from its pin (road km, server-checked). */
+  wrongPinMaxKm: number;
 };
 
 export const BOOKING_SETTINGS_FALLBACK: BookingSettingsSnapshot = {
@@ -20,6 +22,7 @@ export const BOOKING_SETTINGS_FALLBACK: BookingSettingsSnapshot = {
   reportWindowDays: 5,
   maxTip: 500,
   offRoadThresholdMeters: 30,
+  wrongPinMaxKm: 3,
 };
 
 export async function fetchBookingSettings(): Promise<BookingSettingsSnapshot> {
@@ -46,5 +49,7 @@ export async function fetchBookingSettings(): Promise<BookingSettingsSnapshot> {
     offRoadThresholdMeters:
       settings.offRoadThresholdMeters ??
       BOOKING_SETTINGS_FALLBACK.offRoadThresholdMeters,
+    wrongPinMaxKm:
+      settings.wrongPinMaxKm ?? BOOKING_SETTINGS_FALLBACK.wrongPinMaxKm,
   };
 }

@@ -74,6 +74,102 @@ export type WaitingFeeUpdatedPayload = {
   serverNow: number;
 };
 
+export type WrongPinStage = "pickup" | "dropoff";
+
+/** Open: the report still needs the client or support. */
+export type WrongPinOpenStatus = "awaiting_client" | "in_review" | "awaiting_repin";
+
+export type WrongPinStatus =
+  | WrongPinOpenStatus
+  | "repinned"
+  | "rejected"
+  | "withdrawn"
+  | "closed";
+
+type WrongPinPlace = {
+  name: string | null;
+  address: string | null;
+  coords: {lat: number; lng: number} | null;
+};
+
+/** The driver's report that a stop's pin is in the wrong place (client view). */
+export type WrongPinReport = {
+  status: WrongPinStatus;
+  reportedAt: string;
+  /** The driver's note. */
+  note: string | null;
+  /** The driver's photos from the stop. */
+  photos: string[];
+  /** Server time: after this, support decides. */
+  clientReplyBy: string;
+  driverCancelAt: string | null;
+  reviewReason: "disputed" | "no_reply" | null;
+  clientRepliedAt: string | null;
+  /** The client's note with "My pin is correct". */
+  disputeNote: string | null;
+  decision: {
+    action: "approve" | "reject";
+    at: string;
+    note: string | null;
+  } | null;
+  repin: {
+    by: "client" | "admin";
+    at: string;
+    from: WrongPinPlace | null;
+    to: WrongPinPlace | null;
+    extraKm: number;
+    fee: number;
+    /** `driver`: paid with the fare; `client_fee`: paid to FastMet. */
+    collect: "driver" | "client_fee";
+    note: string | null;
+  } | null;
+  closedAt: string | null;
+};
+
+export type WrongPinReports = {
+  pickup: WrongPinReport | null;
+  dropoff: WrongPinReport | null;
+};
+
+/** Server price for moving a pin (whole pesos). */
+export type RepinQuote = {
+  stage: WrongPinStage;
+  legKm: number;
+  mainExtraKm: number;
+  extraKm: number;
+  fee: number;
+  collect: "driver" | "client_fee";
+};
+
+/** A stop as `wrongPinUpdated` and the wrong pin routes send it. */
+export type WrongPinStop = {
+  name: string | null;
+  address: string | null;
+  coords: {lat: number; lng: number} | null;
+  additionalDetails?: string | null;
+} | null;
+
+/** Booking fields a wrong pin change updates (REST responses and the socket). */
+export type WrongPinState = {
+  bookingId: string;
+  wrongPin: WrongPinReports;
+  pickUp: WrongPinStop;
+  dropOff: WrongPinStop;
+  wrongPinFee: number;
+  waitingFee: WaitingFeeState | null;
+  arrivedAtPickUp: string | null;
+  arrivedAtDropOff: string | null;
+  /** Server time (ms epoch) when sent. */
+  serverNow: number;
+};
+
+/** `wrongPinUpdated`: a report on one of the client's bookings changed. */
+export type WrongPinUpdatedPayload = WrongPinState & {
+  stage: WrongPinStage;
+  /** The booking's status. */
+  status: string;
+};
+
 /** `driverArrivedAtPickup` / `driverArrivedAtDropoff`. */
 export type DriverArrivedPayload = {
   bookingId: string;
@@ -223,6 +319,7 @@ export type Booking = {
     | "no_show_client"
     | "no_show_driver"
     | "cargo_misdeclaration"
+    | "wrong_pin"
     | "suspicious_booking"
     | "verification_timeout"
     | "other"
@@ -237,6 +334,13 @@ export type Booking = {
   /** Tip for the driver (whole pesos), paid on top of the fare. */
   tipAmount?: number;
   tipUpdatedAt?: string | null;
+  /** The driver's wrong pin reports, one per stop at most. */
+  wrongPin?: WrongPinReports;
+  /**
+   * Re-pin fees paid to the driver with the fare (whole pesos). A sender-paid
+   * drop-off re-pin is a client fee instead and is not counted here.
+   */
+  wrongPinFee?: number;
   /** The first driver to offer gets the booking. */
   autoAccept?: boolean;
   /**

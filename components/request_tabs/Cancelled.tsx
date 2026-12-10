@@ -206,6 +206,8 @@ const VERIFICATION_NOTES: Record<string, string> = {
     "We couldn't confirm this booking in time, so it was cancelled. You weren't charged.",
   suspicious_booking:
     "Support cancelled this booking. You weren't charged. Contact support if you have questions.",
+  wrong_pin:
+    "Your driver couldn't find you at the pickup pin and it wasn't fixed in time. You weren't charged.",
 };
 
 const CancelledCard = ({

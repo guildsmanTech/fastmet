@@ -46,6 +46,11 @@ export enum NOTIFICATION_TYPES {
   client_fee_rejected = "client_fee_rejected",
   client_fee_paid = "client_fee_paid",
   client_fee_waived = "client_fee_waived",
+  wrong_pin_reported = "wrong_pin_reported",
+  wrong_pin_approved = "wrong_pin_approved",
+  wrong_pin_rejected = "wrong_pin_rejected",
+  wrong_pin_repinned = "wrong_pin_repinned",
+  wrong_pin_cancelled = "wrong_pin_cancelled",
 }
 
 /** Fee notifications open the fee payment screen (`data.feeId`). */
@@ -83,6 +88,10 @@ const START_BOOKING: NotificationAction = {
 const VIEW_REPORT: NotificationAction = {
   label: "View report",
   opensReport: true,
+};
+const OPEN_BOOKING: NotificationAction = {
+  label: "Open booking",
+  href: "/(drawer)/(tabs)/request?tab=active",
 };
 const PAY_FEE: NotificationAction = {label: "Pay fee", opensFee: true};
 const VIEW_FEE: NotificationAction = {label: "View fee", opensFee: true};
@@ -261,6 +270,36 @@ export const NOTIFICATION_CONFIG: Record<
     color: "#16A34A", // green
     label: "Fee Waived",
     action: START_BOOKING,
+  },
+  [NOTIFICATION_TYPES.wrong_pin_reported]: {
+    icon: "location",
+    color: "#D97706", // amber
+    label: "Check Your Pin",
+    action: OPEN_BOOKING,
+  },
+  [NOTIFICATION_TYPES.wrong_pin_approved]: {
+    icon: "location",
+    color: "#EA580C", // orange
+    label: "Move Your Pin",
+    action: OPEN_BOOKING,
+  },
+  [NOTIFICATION_TYPES.wrong_pin_rejected]: {
+    icon: "checkmark-circle",
+    color: "#16A34A", // green
+    label: "Pin Is Correct",
+    action: VIEW_ACTIVE,
+  },
+  [NOTIFICATION_TYPES.wrong_pin_repinned]: {
+    icon: "navigate",
+    color: "#0284C7", // sky
+    label: "Pin Moved",
+    action: VIEW_ACTIVE,
+  },
+  [NOTIFICATION_TYPES.wrong_pin_cancelled]: {
+    icon: "close-circle",
+    color: "#DC2626", // red
+    label: "Booking Cancelled",
+    action: BOOK_AGAIN,
   },
 };
 

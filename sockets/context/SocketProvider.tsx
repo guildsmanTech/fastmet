@@ -45,6 +45,7 @@ import {
 import {forceLogout} from "../handlers/account";
 import {serviceAreasUpdated} from "../handlers/serviceAreas";
 import {clientFeesChanged} from "../handlers/fees";
+import {wrongPinUpdated} from "../handlers/wrongPin";
 import {profileUpdated} from "../handlers/profile";
 import {receiveMessage} from "../handlers/chat";
 import {supportEvents} from "../handlers/support";
@@ -208,6 +209,7 @@ export default function SocketProvider({
     const cleanupDriverArrivedAtDropoff = driverArrivedAtDropoff(socket);
     const cleanupBookingPickedUp = bookingPickedUp(socket);
     const cleanupWaitingFeeUpdated = waitingFeeUpdated(socket);
+    const cleanupWrongPinUpdated = wrongPinUpdated(socket);
     const cleanupBookingCompleted = bookingCompleted(socket);
     const cleanupBookingCancelled = bookingCancelled(socket);
     const cleanupNeedsContinuance = bookingNeedsContinuance(socket);
@@ -244,6 +246,7 @@ export default function SocketProvider({
       cleanupDriverArrivedAtDropoff();
       cleanupBookingPickedUp();
       cleanupWaitingFeeUpdated();
+      cleanupWrongPinUpdated();
       cleanupBookingCompleted();
       cleanupBookingCancelled();
       cleanupNeedsContinuance();

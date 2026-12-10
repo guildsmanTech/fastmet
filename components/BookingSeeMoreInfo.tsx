@@ -126,6 +126,7 @@ export const PaymentInfo = ({
   voucherApplied,
   tipAmount = 0,
   waitingFee,
+  wrongPinFee = 0,
 }: {
   paymentMethod: string;
   routeData: RouteData;
@@ -139,6 +140,8 @@ export const PaymentInfo = ({
   tipAmount?: number;
   /** Waiting fee added so far (final once each stop is done). */
   waitingFee?: WaitingFeeState | null;
+  /** Re-pin fees paid to the driver with the fare. */
+  wrongPinFee?: number;
 }) => {
   const waiting = waitingFeeParts(waitingFee);
   const waitingTotal = waiting.pickup + waiting.dropoff;
@@ -148,7 +151,8 @@ export const PaymentInfo = ({
       ? Math.max(0, routeData.totalPrice - voucherApplied.discountAmount)
       : routeData.totalPrice) +
     tipAmount +
-    waitingTotal;
+    waitingTotal +
+    wrongPinFee;
 
   return (
     <View className="p-5 bg-gray-50 rounded-2xl">
@@ -307,6 +311,21 @@ export const PaymentInfo = ({
           </View>
         )}
 
+        {wrongPinFee > 0 && (
+          <View className="flex-row justify-between">
+            <Text className="text-xs font-medium text-sky-700">
+              Re-pin fee (extra distance)
+            </Text>
+            <Text className="text-xs font-semibold text-sky-700">
+              + Php{" "}
+              {wrongPinFee.toLocaleString("en-US", {
+                minimumFractionDigits: 2,
+                maximumFractionDigits: 2,
+              })}
+            </Text>
+          </View>
+        )}
+
         {tipAmount > 0 && (
           <View className="flex-row justify-between">
             <Text className="text-xs font-medium text-green-700">
@@ -328,7 +347,10 @@ export const PaymentInfo = ({
         {/* Total */}
         <View className="flex-row justify-between">
           <Text className="text-base font-semibold text-gray-800">
-            {voucherApplied || tipAmount > 0 || waitingTotal > 0
+            {voucherApplied ||
+            tipAmount > 0 ||
+            waitingTotal > 0 ||
+            wrongPinFee > 0
               ? "Amount to Pay"
               : "Total Amount"}
           </Text>

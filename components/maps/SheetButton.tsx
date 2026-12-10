@@ -76,7 +76,7 @@ const SheetButton = ({next, isLast}: {next: () => void; isLast?: boolean}) => {
     }
   };
 
-  /** The first open cargo misdeclaration fee, or null (also when the check fails). */
+  /** The first open client fee, or null (also when the check fails). */
   const checkOutstandingFee = async (): Promise<ClientFee | null> => {
     setCheckingStatus(true);
     try {

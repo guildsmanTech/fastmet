@@ -1,4 +1,5 @@
 import WaitingFeeBanner from "@/components/WaitingFeeBanner";
+import WrongPinNotice from "@/components/wrongPin/WrongPinNotice";
 import DriverPhotoPair from "@/components/DriverPhotoPair";
 import DriverWorkloadNotice from "@/components/DriverWorkloadNotice";
 import LiveTrackingMapScreen from "@/components/maps/LiveTrackingMapScreen";
@@ -346,6 +347,7 @@ export default function ViewOnMap() {
           )}
 
           <WaitingFeeBanner booking={booking} />
+          <WrongPinNotice booking={booking} />
 
           <View>
             <Text className="mb-1 text-sm font-semibold text-gray-500">

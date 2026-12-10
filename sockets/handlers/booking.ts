@@ -3,6 +3,7 @@ import {useAppStore} from "@/store/useAppStore";
 import {useDriverLocationStore} from "@/store/useDriverLocationStore";
 import {useRatingPromptStore} from "@/store/useRatingPromptStore";
 import {useUpgradePromptStore} from "@/store/useUpgradePromptStore";
+import {useWrongPinPromptStore} from "@/store/useWrongPinPromptStore";
 import {isUpgradeWindowOpen} from "@/utils/helpers/cargoUpgrade";
 import {
   AutoAcceptUpdatedPayload,
@@ -354,7 +355,8 @@ export const scheduledReminder = (socket: Socket) => {
 };
 
 /** Patch one booking in the detail cache and the active list. */
-const patchActiveBooking = (
+/** Patches one booking in its detail cache and the active lists. */
+export const patchActiveBooking = (
   bookingId: string,
   patch: (booking: Booking) => Booking,
 ) => {
@@ -591,6 +593,7 @@ export const bookingCompleted = (socket: Socket) => {
     // Clear local tracking caches for this booking only
     useAppStore.getState().clearLiveEtaCache(bookingId);
     useDriverLocationStore.getState().clearDriverLocationCache(bookingId);
+    useWrongPinPromptStore.getState().closeForBooking(bookingId);
 
     // The Completed tab asks for a rating once this booking is in its list.
     useRatingPromptStore.getState().promptRating(bookingId);
@@ -637,6 +640,7 @@ export const bookingCancelled = (socket: Socket) => {
     if (bookingId) {
       useAppStore.getState().clearLiveEtaCache(bookingId);
       useDriverLocationStore.getState().clearDriverLocationCache(bookingId);
+      useWrongPinPromptStore.getState().closeForBooking(bookingId);
     }
 
     queryClient.invalidateQueries({
@@ -682,9 +686,11 @@ export const bookingCancelled = (socket: Socket) => {
           ? "Driver reported you as no-show"
           : payload?.reason === "cargo_misdeclaration"
             ? "The driver reported that the item isn't as declared. Support will review it."
-            : payload?.reason === "driver_unavailable"
-              ? "Your driver is no longer available. Please book again."
-              : payload?.message || "Driver cancelled the booking",
+            : payload?.reason === "wrong_pin"
+              ? "Your driver couldn't find you at the pickup pin and it wasn't fixed in time. You weren't charged."
+              : payload?.reason === "driver_unavailable"
+                ? "Your driver is no longer available. Please book again."
+                : payload?.message || "Driver cancelled the booking",
       position: "top",
       topOffset: TOAST_TOP_OFFSET,
       visibilityTime: 5000,

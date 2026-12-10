@@ -338,6 +338,7 @@ export default function SeeMoreModalDisplay({
             voucherApplied={data.voucherApplied}
             tipAmount={data.tipAmount}
             waitingFee={data.waitingFee}
+            wrongPinFee={data.wrongPinFee}
           />
 
           {/* Selected Services */}
