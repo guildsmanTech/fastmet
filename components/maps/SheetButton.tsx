@@ -33,6 +33,7 @@ const SheetButton = ({next, isLast}: {next: () => void; isLast?: boolean}) => {
   const [launchAt, setLaunchAt] = useState<string | null>(null);
   const [feeDue, setFeeDue] = useState<ClientFee | null>(null);
   const {isLoggedIn} = useAuth();
+  const accountOnHold = useAppStore((state) => state.accountOnHold);
   useLaunchStatus(isLoggedIn);
 
   const quoteStatus = useAppStore((state) => state.quoteStatus);
@@ -109,6 +110,7 @@ const SheetButton = ({next, isLast}: {next: () => void; isLast?: boolean}) => {
   };
 
   const handleNext = async () => {
+    if (useAppStore.getState().accountOnHold) return;
     if (!isLoggedIn) {
       setShowModal(true);
       return;
@@ -177,6 +179,7 @@ const SheetButton = ({next, isLast}: {next: () => void; isLast?: boolean}) => {
 
   // The price shown is only trusted while it matches what's currently chosen.
   const isDisabled =
+    accountOnHold ||
     !bookingType ||
     !selectedVehicle ||
     !pickUp ||

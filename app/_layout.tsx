@@ -15,6 +15,7 @@ import {KeyboardProvider} from "react-native-keyboard-controller";
 import {SafeAreaProvider} from "react-native-safe-area-context";
 
 import AnimatedSplash from "@/components/AnimatedSplash";
+import BookingHoldGate, {useBookingHoldVisible} from "@/components/BookingHoldGate";
 import LoadingModal from "@/components/modals/loading";
 import OfflineBanner from "@/components/OfflineBanner";
 import PushAnnouncementViewer from "@/components/PushAnnouncementViewer";
@@ -55,6 +56,7 @@ void SplashScreen.preventAutoHideAsync();
 
 export default Sentry.wrap(function RootLayout() {
   const {hasHydrated} = useAuth();
+  const bookingHoldVisible = useBookingHoldVisible();
   const isEmulator = !Device.isDevice;
 
   const [fontsLoaded] = useFonts({
@@ -174,7 +176,7 @@ export default Sentry.wrap(function RootLayout() {
             <ServiceAreasBootstrap />
             <SocketProvider>
               <AuthMetaSync />
-              <Stack screenOptions={{headerShown: false}}>
+              <Stack screenOptions={{headerShown: false, gestureEnabled: !bookingHoldVisible}}>
                 <Stack.Protected guard={preRegActive}>
                   <Stack.Screen name="(pre_registration)" />
                 </Stack.Protected>
@@ -191,17 +193,18 @@ export default Sentry.wrap(function RootLayout() {
             <SupportChatFab />
             {/* Outside the Stack: shows over any screen, login or account
                 status. Before UpdateGate, which hides it. */}
-            <PushAnnouncementViewer />
+            {!bookingHoldVisible && <PushAnnouncementViewer />}
             {/* Driver cancelled for a cargo misdeclaration: upgrade or keep cancelled. */}
-            <UpgradePromptGate />
+            {!bookingHoldVisible && <UpgradePromptGate />}
             {/* Driver reported a wrong pin: move it or say it's correct. */}
-            <WrongPinGate />
+            {!bookingHoldVisible && <WrongPinGate />}
             <OfflineBanner />
             <Toast
               config={toastConfig}
               topOffset={Platform.OS === "ios" ? iosToastTopOffset : undefined}
             />
-            <LoadingModal />
+            {!bookingHoldVisible && <LoadingModal />}
+            <BookingHoldGate visible={bookingHoldVisible} />
             {/* Last, so a forced update sits on top of the other modals. */}
             <UpdateGate />
           </QueryClientProvider>

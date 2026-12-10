@@ -31,6 +31,7 @@ export type AppStore = BookSlice &
 type PersistedState = Pick<
   AppStore,
   | "phoneNumber"
+  | "accountOnHold"
   | "token"
   | "refreshToken"
   | "id"
@@ -64,6 +65,7 @@ export const useAppStore = create<AppStore>()(
       storage: createSecureStorage<PersistedState>(["token", "refreshToken"]),
       partialize: (state): PersistedState => ({
         phoneNumber: state.phoneNumber,
+        accountOnHold: state.accountOnHold,
         token: state.token,
         refreshToken: state.refreshToken,
         id: state.id,

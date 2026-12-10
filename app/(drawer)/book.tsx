@@ -27,6 +27,7 @@ const Book = () => {
   const routeData = useAppStore((state) => state.routeData);
   const bookingType = useAppStore((state) => state.bookingType);
   const addedServices = useAppStore((state) => state.addedServices);
+  const accountOnHold = useAppStore((state) => state.accountOnHold);
 
   const [region, setRegion] = useState<Region>(DEFAULT_REGION);
   const [isDragging, setIsDragging] = useState(false);
@@ -125,7 +126,7 @@ const Book = () => {
       />
 
       <SearchModal
-        visible={searchModalVisible}
+        visible={searchModalVisible && !accountOnHold}
         type={searchType ?? "pickup"}
         onClose={() => {
           setSearchModalVisible(false);

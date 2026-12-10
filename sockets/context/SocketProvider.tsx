@@ -5,6 +5,7 @@ import {
   DEVICE_BANNED_ROUTE,
 } from "@/constants/routes";
 import {useAuth} from "@/hooks/useAuth";
+import {markAccountOnHold, refreshAccountHold} from "@/lib/accountHold";
 import {
   endSession,
   ensureFreshToken,
@@ -84,6 +85,16 @@ export default function SocketProvider({
   useEffect(() => {
     if (!socket || !token || updateBlocked) return;
 
+    const checkHoldAfterDisconnect = (reason: string) => {
+      if (reason === "io server disconnect") refreshAccountHold();
+    };
+    const updateBookingHold = (active?: boolean) => {
+      if (active === false) refreshAccountHold();
+      else markAccountOnHold();
+    };
+    socket.on("accountOnHold", updateBookingHold);
+    socket.on("disconnect", checkHoldAfterDisconnect);
+
     socket.connect();
 
     // The server pushes chat messages only when no app is in the foreground.
@@ -127,6 +138,7 @@ export default function SocketProvider({
     let hasConnected = socket.connected;
     const onConnect = () => {
       retryDelay = SOCKET_RETRY_MIN_MS;
+      refreshAccountHold();
       if (hasConnected) {
         void resyncNotifications();
         resyncBookings();
@@ -231,6 +243,8 @@ export default function SocketProvider({
       disposed = true;
       clearTimeout(retryTimer);
       socket.off("connect", onConnect);
+      socket.off("accountOnHold", updateBookingHold);
+      socket.off("disconnect", checkHoldAfterDisconnect);
       socket.off("connect_error"); // Clean up the listener
       appStateSub.remove();
       cleanupForceLogout();

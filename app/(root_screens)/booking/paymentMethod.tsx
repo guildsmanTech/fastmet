@@ -14,6 +14,7 @@ import WaitingFeeNotice from "@/components/WaitingFeeNotice";
 import {useAuth} from "@/hooks/useAuth";
 import {clearCachedQuotes, requestFreshQuote} from "@/hooks/useBookingQuote";
 import {queryClient} from "@/lib/queryClient";
+import {markAccountOnHold} from "@/lib/accountHold";
 import {rewardKeys} from "@/queries/rewardQueries";
 import {useSocket} from "@/sockets/context/SocketProvider";
 import {useAppStore} from "@/store/useAppStore";
@@ -63,6 +64,8 @@ export default function PaymentMethod() {
   const insets = useSafeAreaInsets();
   const paymentMethod = useAppStore((state) => state.paymentMethod);
   const loading = useAppStore((state) => state.isLoading);
+  const accountOnHold = useAppStore((state) => state.accountOnHold);
+  const bookingDisabled = loading || accountOnHold;
   const setLoading = useAppStore((state) => state.setLoading);
   const routeData = useAppStore((state) => state.routeData);
   const waitingFeeTerms = useAppStore((state) => state.waitingFeeTerms);
@@ -136,7 +139,7 @@ export default function PaymentMethod() {
     useState<DriverQrPreviewInput | null>(null);
 
   const openQrScanner = () => {
-    if (isSubmittingRef.current || loading) return;
+    if (isSubmittingRef.current || bookingDisabled) return;
     const {selectedVehicle, pickUp, addedServices} = useAppStore.getState();
     if (!selectedVehicle || !pickUp || !bookingType) return;
 
@@ -172,7 +175,7 @@ export default function PaymentMethod() {
   } | null>(null);
 
   const openConfirm = () => {
-    if (isSubmittingRef.current || loading) return;
+    if (isSubmittingRef.current || bookingDisabled) return;
     setConfirmOpen(true);
   };
 
@@ -183,7 +186,7 @@ export default function PaymentMethod() {
 
   const handleBookNow = async (driverQr?: string) => {
     // Immediate protection against rapid clicks (ref is synchronous, no render delay)
-    if (isSubmittingRef.current || loading) {
+    if (isSubmittingRef.current || loading || useAppStore.getState().accountOnHold) {
       return;
     }
 
@@ -599,6 +602,11 @@ export default function PaymentMethod() {
       setLoading(false);
       isSubmittingRef.current = false;
       lastBookingRefRef.current = null;
+
+      if (data.code === "account_on_hold") {
+        markAccountOnHold();
+        return;
+      }
 
       // A client fee is owed: show it instead of a toast.
       if (data.code === FEE_UNPAID_CODE && data.feeId) {
@@ -1075,18 +1083,18 @@ export default function PaymentMethod() {
         <View className="flex-row gap-2">
           {isAsap && (
             <Pressable
-              className={`flex-row gap-1.5 justify-center items-center px-4 py-3 rounded-md border-2 border-lightPrimary ${loading ? "opacity-50" : "active:bg-orange-50"}`}
+              className={`flex-row gap-1.5 justify-center items-center px-4 py-3 rounded-md border-2 border-lightPrimary ${bookingDisabled ? "opacity-50" : "active:bg-orange-50"}`}
               onPress={openQrScanner}
-              disabled={loading}
+              disabled={bookingDisabled}
             >
               <Ionicons name="qr-code-outline" size={20} color="#FFA840" />
               <Text className="font-bold text-lightPrimary">Driver QR</Text>
             </Pressable>
           )}
           <Pressable
-            className={`flex-1 py-3 rounded-md bg-lightPrimary ${loading ? "opacity-50" : "active:bg-darkPrimary"}`}
+            className={`flex-1 py-3 rounded-md bg-lightPrimary ${bookingDisabled ? "opacity-50" : "active:bg-darkPrimary"}`}
             onPress={openConfirm}
-            disabled={loading}
+            disabled={bookingDisabled}
           >
             <Text className="text-lg font-bold text-center text-white">
               {loading ? "Booking..." : "Book Now"}
@@ -1096,7 +1104,7 @@ export default function PaymentMethod() {
       </View>
 
       <ScanDriverQrModal
-        visible={qrScannerOpen}
+        visible={qrScannerOpen && !accountOnHold}
         previewInput={qrPreviewInput}
         onClose={() => setQrScannerOpen(false)}
         onConfirm={handleQrConfirmed}
@@ -1108,7 +1116,7 @@ export default function PaymentMethod() {
       />
 
       <ConfirmBookingModal
-        visible={confirmOpen}
+        visible={confirmOpen && !accountOnHold}
         amountToPay={selectedVoucher?.netAmount ?? routeData.totalPrice}
         paymentMethod={paymentMethod}
         waitingFeeTerms={waitingFeeTerms}
@@ -1121,7 +1129,7 @@ export default function PaymentMethod() {
 
       {/* Voucher Picker Modal */}
       <VoucherPickerModal
-        visible={showVoucherPicker}
+        visible={showVoucherPicker && !accountOnHold}
         onClose={() => setShowVoucherPicker(false)}
         onSelect={handleVoucherSelect}
         orderValue={routeData.totalPrice}
