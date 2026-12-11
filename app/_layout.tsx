@@ -33,6 +33,8 @@ import * as Device from "expo-device";
 import Toast from "react-native-toast-message";
 import "../global.css";
 
+const isBookingBeta = process.env.EXPO_PUBLIC_BOOKING_BETA === "true";
+
 function AuthMetaSync() {
   useSyncAuthMeta();
   return null;
@@ -66,14 +68,10 @@ export default Sentry.wrap(function RootLayout() {
 
   const [preRegStatus, setPreRegStatus] = useState<
     "loading" | "error" | "loaded"
-  >("loading");
+  >(isBookingBeta ? "loaded" : "loading");
   const [preRegActive, setPreRegActive] = useState(false);
 
   const fetchPreRegStatus = async () => {
-    // TEMP: bypass pre-reg gate for sideloaded prod APK testing — restore after
-    // setPreRegActive(false);
-    // setPreRegStatus("loaded");
-    // return;
     setPreRegStatus("loading");
     try {
       // Bounded, so a dead connection reaches the Retry screen instead of
@@ -95,6 +93,7 @@ export default Sentry.wrap(function RootLayout() {
   };
 
   useEffect(() => {
+    if (isBookingBeta) return;
     void fetchPreRegStatus();
   }, []);
 

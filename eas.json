@@ -25,6 +25,24 @@
       "extends": "base",
       "autoIncrement": true,
       "channel": "production"
+    },
+    "production-beta": {
+      "extends": "production",
+      "environment": "production",
+      "channel": "booking-beta",
+      "env": {
+        "EXPO_PUBLIC_BOOKING_BETA": "true"
+      }
+    },
+    "production-apk": {
+      "extends": "production-beta",
+      "android": {
+        "buildType": "apk"
+      }
+    },
+    "production-adhoc": {
+      "extends": "production-beta",
+      "distribution": "internal"
     }
   },
   "submit": {

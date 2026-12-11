@@ -34,7 +34,8 @@ const SheetButton = ({next, isLast}: {next: () => void; isLast?: boolean}) => {
   const [feeDue, setFeeDue] = useState<ClientFee | null>(null);
   const {isLoggedIn} = useAuth();
   const accountOnHold = useAppStore((state) => state.accountOnHold);
-  useLaunchStatus(isLoggedIn);
+  const isBookingBeta = process.env.EXPO_PUBLIC_BOOKING_BETA === "true";
+  useLaunchStatus(isLoggedIn && !isBookingBeta);
 
   const quoteStatus = useAppStore((state) => state.quoteStatus);
   const quoteError = useAppStore((state) => state.quoteError);
@@ -100,7 +101,7 @@ const SheetButton = ({next, isLast}: {next: () => void; isLast?: boolean}) => {
       setFeeDue(fee);
       return;
     }
-    const launch = await checkLaunchStatus();
+    const launch = isBookingBeta ? null : await checkLaunchStatus();
     if (launch && isLaunchPending(launch)) {
       setLaunchAt(launch.launchAt);
       setShowLaunchModal(true);
