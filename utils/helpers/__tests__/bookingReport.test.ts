@@ -1,5 +1,5 @@
 import {describe, expect, it} from "vitest";
-import {isBookingReportOpen} from "../bookingReport";
+import {canReportBooking, isBookingReportOpen} from "../bookingReport";
 
 const driverReport = {
   _id: "r1",
@@ -25,5 +25,23 @@ describe("isBookingReportOpen", () => {
     expect(isBookingReportOpen({driverReport})).toBe(true);
     expect(isBookingReportOpen({driverReport: {...driverReport, hasReply: true}})).toBe(false);
     expect(isBookingReportOpen({driverReport: {...driverReport, status: "resolved"}})).toBe(false);
+  });
+});
+
+describe("canReportBooking", () => {
+  it("needs the server to allow it", () => {
+    expect(canReportBooking({reportable: true})).toBe(true);
+    expect(canReportBooking({reportable: false})).toBe(false);
+    expect(canReportBooking({})).toBe(false);
+  });
+
+  it("stays closed once the pair's report is closed", () => {
+    expect(
+      canReportBooking({reportable: true, clientReport: {status: "pending", reportId: "R-1"}}),
+    ).toBe(false);
+    expect(canReportBooking({reportable: true, driverReport})).toBe(true);
+    expect(
+      canReportBooking({reportable: true, driverReport: {...driverReport, hasReply: true}}),
+    ).toBe(false);
   });
 });

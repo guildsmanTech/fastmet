@@ -344,8 +344,10 @@ export type Booking = {
   /** The first driver to offer gets the booking. */
   autoAccept?: boolean;
   /**
-   * The booking's report (one at most), only on the completed / cancelled
-   * lists: this client's own, or the driver's, which the client can reply to.
+   * The report between this client and the booking's driver (one per pair),
+   * on the booking lists: this client's own, or the driver's, which the
+   * client can reply to. A report the driver filed during the trip is left
+   * out until the trip ends.
    */
   clientReport?: {
     status: "pending" | "resolved" | "dismissed";
@@ -358,6 +360,8 @@ export type Booking = {
     status: "pending" | "resolved" | "dismissed";
     hasReply: boolean;
   } | null;
+  /** The server's answer: a report on this booking's driver can be filed now. */
+  reportable?: boolean;
   /** Pending while assigned driver must confirm a client reschedule. */
   rescheduleConfirmation?: {
     status: "pending";

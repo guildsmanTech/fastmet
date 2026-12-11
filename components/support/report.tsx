@@ -21,7 +21,7 @@ export default function ReportTab() {
           File a Report
         </Text>
         <Text className="text-center text-gray-600">
-          Report issues with completed or cancelled bookings
+          Report a problem with your driver, during a trip or after it
         </Text>
       </View>
 
@@ -56,6 +56,11 @@ export default function ReportTab() {
               icon: "time-outline",
               label: "Driver No-Show",
               description: "Driver didn't arrive",
+            },
+            {
+              icon: "cash-outline",
+              label: "Extra or Off-App Payment",
+              description: "Driver asked for more money or payment outside the app",
             },
             {
               icon: "warning-outline",
@@ -97,10 +102,12 @@ export default function ReportTab() {
               Reporting Guidelines
             </Text>
             <Text className="text-sm text-amber-700">
-              • Reports must be filed within {reportWindowDays} days of
-              completion/cancellation{"\n"}• Provide clear description and photos
-              if available{"\n"}• Driver can reply to your report once{"\n"}•
-              Admin will review and take appropriate action
+              • Report during the trip or up to {reportWindowDays} days after it
+              ends{"\n"}• During the trip, the driver isn&apos;t told until it
+              ends, and your booking isn&apos;t cancelled{"\n"}• Describe what
+              happened and add at least one photo{"\n"}• The driver can reply to
+              your report once{"\n"}• Support reviews both sides and takes
+              action
             </Text>
           </View>
         </View>

@@ -8,7 +8,7 @@ import { useUserBookings } from "@/queries/bookingQueries";
 import { CompletedBooking, Driver, LocationDetails } from "@/types/book";
 import { getBookingTimelineItems } from "@/utils/helpers/booking";
 import { isWithinReportWindow } from "@/utils/helpers/date";
-import {isBookingReportOpen} from "@/utils/helpers/bookingReport";
+import {canReportBooking} from "@/utils/helpers/bookingReport";
 import { formatLocation } from "@/utils/helpers/location";
 import { Ionicons } from "@expo/vector-icons";
 import { Image } from "expo-image";
@@ -82,9 +82,6 @@ export default function CompletedRoute({ count }: { count: number }) {
     !!booking.driver &&
     isWithinReportWindow(booking.completedAt, reportWindowDays);
 
-  const canReportBooking = (booking: CompletedBooking) =>
-    isBookingReportOpen(booking) &&
-    isWithinReportWindow(booking.completedAt, reportWindowDays);
 
   useEffect(() => {
     if (count > 0) markAsReadBooking("completed");
@@ -493,13 +490,10 @@ function SeeMoreModal({
   children?: ReactNode;
 }) {
   const insets = useSafeAreaInsets();
-  const { reportWindowDays } = useBookingSettings();
   const [isImageViewVisible, setIsImageViewVisible] = useState(false);
   const [selectedImage, setSelectedImage] = useState<string>("");
 
-  const canReport =
-    isBookingReportOpen(data) &&
-    isWithinReportWindow(data.completedAt, reportWindowDays);
+  const canReport = canReportBooking(data);
 
   const openImageViewer = (imageUrl: string) => {
     setSelectedImage(imageUrl);

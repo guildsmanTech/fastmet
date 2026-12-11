@@ -1,10 +1,9 @@
-import { useBookingSettings } from "@/hooks/useBookingSettings";
 import useSeeMoreDetails from "@/hooks/useSeeMoreDetails";
 import { useMarkAsReadMutation } from "@/mutations/booking";
 import { useUserBookings } from "@/queries/bookingQueries";
 import { Booking, Driver } from "@/types/book";
-import { formatDate, isWithinReportWindow } from "@/utils/helpers/date";
-import {isBookingReportOpen} from "@/utils/helpers/bookingReport";
+import { formatDate } from "@/utils/helpers/date";
+import {canReportBooking} from "@/utils/helpers/bookingReport";
 import { Ionicons } from "@expo/vector-icons";
 import { router } from "expo-router";
 import { useEffect, useState } from "react";
@@ -26,7 +25,6 @@ export default function CancelledRoute({ count }: { count: number }) {
   const { modalVisible, setModalVisible, selectedRequest, handleSeeMorePress } =
     useSeeMoreDetails<Booking>();
   const [profileDriver, setProfileDriver] = useState<Driver | null>(null);
-  const { reportWindowDays } = useBookingSettings();
 
   const {
     data,
@@ -93,11 +91,7 @@ export default function CancelledRoute({ count }: { count: number }) {
               })
             }
             reportStatus={item.clientReport?.status ?? null}
-            canReport={
-              isBookingReportOpen(item) &&
-              item.cancellationReason === "no_show_driver" &&
-              isWithinReportWindow(item.cancelledAt, reportWindowDays)
-            }
+            canReport={canReportBooking(item)}
             cancelledAt={item.cancelledAt!}
             cargoMisdeclaration={
               item.cancellationReason === "cargo_misdeclaration"

@@ -8,6 +8,18 @@ export const PENDING_REPORTS_AGAINST_ME_KEY = [
   "pendingReportsAgainstMeCount",
 ] as const;
 
+export const reportStateKey = (bookingId: string) => ["reportState", bookingId] as const;
+
+/** Whether this client can report the booking now, or their own report on it. */
+export const useBookingReportState = (bookingId: string | null | undefined, enabled = true) => {
+  const {isLoggedIn} = useAuth();
+  return useQuery({
+    queryKey: reportStateKey(bookingId ?? ""),
+    queryFn: () => reportAPI.getBookingReportState(bookingId!),
+    enabled: isLoggedIn && enabled && !!bookingId,
+  });
+};
+
 export const usePendingReportsAgainstMeCount = () => {
   const {isLoggedIn} = useAuth();
 

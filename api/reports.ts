@@ -1,11 +1,29 @@
 import api from "@/lib/axios";
 import {
+  BookingReportState,
   Report,
   ReportableBooking,
   ReportReply,
   ReportSubmission,
+  ReportUpdate,
 } from "@/types/report";
 import {UPLOAD_TIMEOUT_MS} from "@/utils/helpers/network";
+
+/** A message with 1-5 photos, as multipart form data. */
+function messageForm(fields: Record<string, string | undefined>, photoUris: string[], name: string) {
+  const formData = new FormData();
+  for (const [key, value] of Object.entries(fields)) {
+    if (value) formData.append(key, value);
+  }
+  photoUris.forEach((uri, i) => {
+    formData.append("images", {
+      uri,
+      type: "image/jpeg",
+      name: `${name}-${i + 1}.jpg`,
+    } as any);
+  });
+  return formData;
+}
 
 export const reportAPI = {
   // Get eligible bookings for filing reports
@@ -18,6 +36,7 @@ export const reportAPI = {
   submit: async (data: ReportSubmission): Promise<{report: Report}> => {
     const formData = new FormData();
     formData.append("bookingId", data.bookingId);
+    if (data.driverId) formData.append("driverId", data.driverId);
     formData.append("category", data.category);
     formData.append("description", data.description);
 
@@ -68,6 +87,42 @@ export const reportAPI = {
   // Get report by ID
   getReportById: async (reportId: string): Promise<{report: Report}> => {
     const response = await api.get(`/reports/${reportId}`);
+    return response.data;
+  },
+
+  // What this client can do about one booking (live trip, booking details)
+  getBookingReportState: async (bookingId: string): Promise<BookingReportState> => {
+    const response = await api.get<BookingReportState>(`/reports/booking/${bookingId}`);
+    return response.data;
+  },
+
+  // Add details to my pending report (at most 2 times, 1-5 photos)
+  addUpdate: async (data: {
+    id: string;
+    message: string;
+    category?: string;
+    photoUris: string[];
+  }): Promise<{update: ReportUpdate}> => {
+    const response = await api.post(
+      `/reports/${data.id}/updates`,
+      messageForm({message: data.message, category: data.category}, data.photoUris, "update"),
+      {headers: {"Content-Type": "multipart/form-data"}, timeout: UPLOAD_TIMEOUT_MS},
+    );
+    return response.data;
+  },
+
+  // Answer one update on a report against this client (once, 1-5 photos)
+  respondToUpdate: async (data: {
+    id: string;
+    updateId: string;
+    message: string;
+    photoUris: string[];
+  }): Promise<{response: NonNullable<ReportUpdate["response"]>}> => {
+    const response = await api.post(
+      `/reports/${data.id}/updates/${data.updateId}/response`,
+      messageForm({message: data.message}, data.photoUris, "answer"),
+      {headers: {"Content-Type": "multipart/form-data"}, timeout: UPLOAD_TIMEOUT_MS},
+    );
     return response.data;
   },
 

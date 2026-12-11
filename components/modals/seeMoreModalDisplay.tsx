@@ -1,4 +1,3 @@
-import {useBookingSettings} from "@/hooks/useBookingSettings";
 import {useAppStore} from "@/store/useAppStore";
 import {ActiveBooking, Booking} from "@/types/book";
 import {
@@ -6,8 +5,8 @@ import {
   getBookingTimelineContext,
   getBookingTimelineItems,
 } from "@/utils/helpers/booking";
-import {formatDate, isWithinReportWindow} from "@/utils/helpers/date";
-import {isBookingReportOpen} from "@/utils/helpers/bookingReport";
+import {formatDate} from "@/utils/helpers/date";
+import {canReportBooking} from "@/utils/helpers/bookingReport";
 import {Ionicons} from "@expo/vector-icons";
 import {router} from "expo-router";
 import React, {useMemo, useState} from "react";
@@ -66,14 +65,9 @@ export default function SeeMoreModalDisplay({
   children?: React.ReactNode;
 }) {
   const insets = useSafeAreaInsets();
-  const {reportWindowDays} = useBookingSettings();
   const [imageViewerVisible, setImageViewerVisible] = useState(false);
   const [selectedImageUrl, setSelectedImageUrl] = useState("");
-  const canReport =
-    type === "Cancelled Booking" &&
-    isBookingReportOpen(data) &&
-    data.cancellationReason === "no_show_driver" &&
-    isWithinReportWindow(data.cancelledAt, reportWindowDays);
+  const canReport = canReportBooking(data);
 
   // Memoize calculations to prevent recalculation on every render
   const {totalServicesPrice, hasAddedServices, hasFreeServices} =
@@ -269,6 +263,36 @@ export default function SeeMoreModalDisplay({
                   />
                 )}
               </View>
+              {/* During the trip or before it: the driver isn't told until it ends. */}
+              {data.status !== "cancelled" && (canReport || data.clientReport) && (
+                <Pressable
+                  disabled={!canReport}
+                  onPress={() => {
+                    onClose();
+                    router.push({
+                      pathname: "/(root_screens)/reportBooking",
+                      params: {bookingId: data._id},
+                    });
+                  }}
+                  className="flex-row gap-1.5 items-center self-start mt-3 active:opacity-70"
+                  hitSlop={8}
+                >
+                  <Ionicons
+                    name={data.clientReport ? "checkmark-done-outline" : "flag-outline"}
+                    size={16}
+                    color={data.clientReport ? "#6B7280" : "#ED8718"}
+                  />
+                  <Text
+                    className={`text-sm font-medium ${
+                      data.clientReport ? "text-gray-500" : "text-darkPrimary"
+                    }`}
+                  >
+                    {data.clientReport
+                      ? "You reported this driver"
+                      : "Report a problem with this driver"}
+                  </Text>
+                </Pressable>
+              )}
             </View>
           )}
 

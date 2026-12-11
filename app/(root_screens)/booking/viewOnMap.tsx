@@ -9,6 +9,7 @@ import {
 } from "@/utils/helpers/driverWorkload";
 import {useShareRouteMutation} from "@/mutations/booking";
 import {useBooking} from "@/queries/bookingQueries";
+import {useBookingReportState} from "@/queries/reportQueries";
 import {useSupportSummary} from "@/queries/supportQueries";
 import {
   clearConversationUnreadInCache,
@@ -69,6 +70,7 @@ export default function ViewOnMap() {
   const socket = useSocket();
 
   const {data: booking, isPending, error} = useBooking(bookingId ?? "");
+  const {data: reportState} = useBookingReportState(bookingId);
   const shareRoute = useShareRouteMutation();
   // "Get help with this booking" (headset, top right of the sheet).
   const {data: support} = useSupportSummary(true);
@@ -424,6 +426,40 @@ export default function ViewOnMap() {
                 )}
               </View>
             </View>
+            {/* The driver isn't told about the report until the trip ends. */}
+            {reportState?.ownReport ? (
+              <Pressable
+                onPress={() =>
+                  router.push({
+                    pathname: "/(root_screens)/reportDetail",
+                    params: {reportId: reportState.ownReport!._id},
+                  })
+                }
+                className="flex-row gap-1.5 items-center self-start mt-3 active:opacity-70"
+                hitSlop={8}
+              >
+                <Ionicons name="checkmark-done-outline" size={16} color="#6B7280" />
+                <Text className="text-sm font-medium text-gray-500">
+                  You reported this driver · View or add details
+                </Text>
+              </Pressable>
+            ) : reportState?.canReport ? (
+              <Pressable
+                onPress={() =>
+                  router.push({
+                    pathname: "/(root_screens)/reportBooking",
+                    params: {bookingId},
+                  })
+                }
+                className="flex-row gap-1.5 items-center self-start mt-3 active:opacity-70"
+                hitSlop={8}
+              >
+                <Ionicons name="flag-outline" size={16} color="#ED8718" />
+                <Text className="text-sm font-medium text-darkPrimary">
+                  Report a problem with this driver
+                </Text>
+              </Pressable>
+            ) : null}
           </View>
         </View>
       </View>
