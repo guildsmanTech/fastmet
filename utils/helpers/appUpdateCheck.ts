@@ -1,4 +1,5 @@
 import api from "@/lib/axios";
+import type {WhatsNewRelease} from "@/store/slices/appUpdateSlice";
 import {useAppStore} from "@/store/useAppStore";
 import {
   evaluateBuild,
@@ -14,6 +15,7 @@ type UpdateStatus = {
   minBuild: number;
   latestBuild: number;
   storeUrl: string;
+  releaseNotes?: WhatsNewRelease | null;
 };
 
 const TIMEOUT_MS = 5000;
@@ -21,10 +23,15 @@ const TIMEOUT_MS = 5000;
 // that never settles (e.g. after a forced logout).
 const HARD_TIMEOUT_MS = 8000;
 
-let inFlight: Promise<void> | null = null;
+let inFlight: {token: string | null; check: Promise<void>} | null = null;
 
 async function fetchLoggedIn(): Promise<UpdateStatus> {
-  const res = await api.get("/auth/app-version", {timeout: TIMEOUT_MS});
+  const {whatsNewSeenBuild} = useAppStore.getState();
+  const includeReleaseNotes = (INSTALLED_BUILD ?? 0) > (whatsNewSeenBuild ?? 0);
+  const res = await api.get("/auth/app-version", {
+    timeout: TIMEOUT_MS,
+    params: includeReleaseNotes ? {includeReleaseNotes: true} : undefined,
+  });
   return res.data;
 }
 
@@ -56,20 +63,22 @@ async function fetchLoggedOut(): Promise<UpdateStatus> {
 
 function apply(status: UpdateStatus) {
   const store = useAppStore.getState();
-  const {decision, deferred, minBuild, latestBuild, storeUrl} = status;
+  const {decision, deferred, minBuild, latestBuild, storeUrl, releaseNotes} = status;
+  const showNotes =
+    decision !== "force" &&
+    releaseNotes?.build === INSTALLED_BUILD &&
+    releaseNotes.build > (store.whatsNewSeenBuild ?? 0) &&
+    releaseNotes.changes.length > 0;
 
-  if (decision === "force") {
-    store.setUpdateRequired({minBuild, latestBuild, storeUrl, deferred});
-    store.setSoftUpdate(null);
-    return;
-  }
-
-  store.setUpdateRequired(null);
-  store.setSoftUpdate(
-    decision === "soft" && latestBuild !== store.dismissedSoftBuild
+  useAppStore.setState({
+    updateRequired: decision === "force"
+      ? {minBuild, latestBuild, storeUrl, deferred}
+      : null,
+    softUpdate: decision === "soft" && latestBuild !== store.dismissedSoftBuild
       ? {latestBuild, storeUrl}
       : null,
-  );
+    whatsNew: showNotes ? releaseNotes : null,
+  });
 }
 
 /**
@@ -79,25 +88,36 @@ function apply(status: UpdateStatus) {
  */
 export function runUpdateCheck(): Promise<void> {
   if (!isUpdateCheckEnabled()) return Promise.resolve();
-  if (inFlight) return inFlight;
+  const token = useAppStore.getState().token ?? null;
+  if (inFlight?.token === token) return inFlight.check;
+  if (!token && useAppStore.getState().whatsNew) {
+    useAppStore.setState({whatsNew: null});
+  }
 
-  const check = (async () => {
-    try {
-      const status = useAppStore.getState().token
-        ? await fetchLoggedIn()
-        : await fetchLoggedOut();
-      if (status && typeof status.decision === "string") apply(status);
-    } catch {
-      // keep previous state
-    }
-  })();
-
-  const hardTimeout = new Promise<void>((resolve) =>
-    setTimeout(resolve, HARD_TIMEOUT_MS),
-  );
-
-  inFlight = Promise.race([check, hardTimeout]).finally(() => {
-    inFlight = null;
+  let timer: ReturnType<typeof setTimeout>;
+  const hardTimeout = new Promise<undefined>((resolve) => {
+    timer = setTimeout(resolve, HARD_TIMEOUT_MS);
   });
-  return inFlight;
+  const check = Promise.race([
+    token ? fetchLoggedIn() : fetchLoggedOut(),
+    hardTimeout,
+  ])
+    .then((status) => {
+      if (
+        inFlight?.check === check &&
+        token === (useAppStore.getState().token ?? null) &&
+        status && typeof status.decision === "string"
+      ) {
+        apply(status);
+      }
+    })
+    .catch(() => {
+      // Keep the previous decision when a check fails.
+    })
+    .finally(() => {
+      clearTimeout(timer);
+      if (inFlight?.check === check) inFlight = null;
+    });
+  inFlight = {token, check};
+  return check;
 }

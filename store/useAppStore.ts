@@ -1,5 +1,6 @@
 import {create} from "zustand";
 import {persist} from "zustand/middleware";
+import {INSTALLED_BUILD} from "@/utils/appVersion";
 import {createSecureStorage} from "./secureStorage";
 import {AppUpdateSlice, createAppUpdateSlice} from "./slices/appUpdateSlice";
 import {AuthSlice, createAuthSlice} from "./slices/authSlice";
@@ -44,6 +45,7 @@ type PersistedState = Pick<
   | "preRegistered"
   | "email"
   | "dismissedSoftBuild"
+  | "whatsNewSeenBuild"
   | "supportFabCollapsed"
 >;
 
@@ -62,6 +64,13 @@ export const useAppStore = create<AppStore>()(
     }),
     {
       name: "fastmet-client-storage",
+      // A fresh install starts at this build. Existing installs keep their
+      // acknowledgement, or are eligible for notes on their first upgrade.
+      merge: (persisted, current) => ({
+        ...current,
+        whatsNewSeenBuild: persisted ? null : INSTALLED_BUILD,
+        ...(persisted as Partial<PersistedState> | undefined),
+      }),
       storage: createSecureStorage<PersistedState>(["token", "refreshToken"]),
       partialize: (state): PersistedState => ({
         phoneNumber: state.phoneNumber,
@@ -78,6 +87,7 @@ export const useAppStore = create<AppStore>()(
         preRegistered: state.preRegistered,
         email: state.email,
         dismissedSoftBuild: state.dismissedSoftBuild,
+        whatsNewSeenBuild: state.whatsNewSeenBuild,
         supportFabCollapsed: state.supportFabCollapsed,
       }),
     },

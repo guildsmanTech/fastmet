@@ -3,7 +3,7 @@ import {useAppStore} from "@/store/useAppStore";
 import * as Application from "expo-application";
 import {useEffect} from "react";
 import OverlayModal from "@/components/modals/OverlayModal";
-import {Keyboard, Linking, Platform, Pressable, Text, View} from "react-native";
+import {Keyboard, Linking, Platform, Pressable, ScrollView, Text, View} from "react-native";
 import {useSafeAreaInsets} from "react-native-safe-area-context";
 
 async function openStore(storeUrl: string) {
@@ -84,18 +84,23 @@ export default function UpdateGate() {
   const updateRequired = useAppStore((state) => state.updateRequired);
   const softUpdate = useAppStore((state) => state.softUpdate);
   const dismissSoftUpdate = useAppStore((state) => state.dismissSoftUpdate);
+  const whatsNew = useAppStore((state) => state.whatsNew);
+  const dismissWhatsNew = useAppStore((state) => state.dismissWhatsNew);
+  const canShowNotes = useAppStore((state) => !!state.token && !state.accountOnHold);
 
   const forceVisible = !!updateRequired && !updateRequired.deferred;
   const bannerVisible = !!updateRequired && updateRequired.deferred;
   const softVisible = !updateRequired && !!softUpdate;
+  const whatsNewVisible =
+    canShowNotes && !updateRequired && !softVisible && whatsNew?.deferred === false;
 
   // iOS overlays are plain views: a focused input underneath would keep the
   // keyboard up over the dialog.
   useEffect(() => {
-    if (Platform.OS === "ios" && (forceVisible || softVisible)) {
+    if (Platform.OS === "ios" && (forceVisible || softVisible || whatsNewVisible)) {
       Keyboard.dismiss();
     }
-  }, [forceVisible, softVisible]);
+  }, [forceVisible, softVisible, whatsNewVisible]);
 
   return (
     <>
@@ -134,19 +139,46 @@ export default function UpdateGate() {
       </OverlayModal>
 
       <OverlayModal
-        visible={softVisible}
+        visible={softVisible || whatsNewVisible}
         transparent
         animationType="fade"
         statusBarTranslucent
-        onRequestClose={dismissSoftUpdate}
+        onRequestClose={softVisible ? dismissSoftUpdate : dismissWhatsNew}
       >
-        {softUpdate && (
+        {softVisible && softUpdate && (
           <UpdateDialog
             title="Update available"
             message="A new version of FastMet is available with the latest fixes and features."
             onUpdate={() => void openStore(softUpdate.storeUrl)}
             onLater={dismissSoftUpdate}
           />
+        )}
+        {whatsNewVisible && whatsNew && (
+          <View className="flex-1 justify-end bg-black/50">
+            <View
+              className="rounded-t-3xl bg-white px-6 pt-6"
+              style={{paddingBottom: Math.max(insets.bottom, 16)}}
+            >
+              <Text accessibilityRole="header" className="mb-3 text-xl text-secondary font-montserrat-bold">
+                What&apos;s New
+              </Text>
+              <ScrollView className="mb-5 max-h-48" contentContainerStyle={{gap: 8}}>
+                {whatsNew.changes.map((change, index) => (
+                  <View key={index} className="flex-row gap-2">
+                    <Text className="text-sm text-neutral-700 font-montserrat">•</Text>
+                    <Text className="flex-1 text-sm text-neutral-700 font-montserrat">{change}</Text>
+                  </View>
+                ))}
+              </ScrollView>
+              <Pressable
+                accessibilityRole="button"
+                onPress={dismissWhatsNew}
+                className="items-center rounded-full bg-lightPrimary py-3 active:bg-darkPrimary"
+              >
+                <Text className="font-montserrat-bold text-white">Got it</Text>
+              </Pressable>
+            </View>
+          </View>
         )}
       </OverlayModal>
     </>

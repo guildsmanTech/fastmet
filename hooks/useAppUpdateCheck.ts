@@ -5,11 +5,11 @@ import {AppState} from "react-native";
 
 const DEFERRED_POLL_MS = 60_000;
 
-/** Runs the update check on launch, login/logout, resume, and every 60s while deferred by a trip. */
+/** Checks on launch, login/logout, resume and while a trip defers a prompt. */
 export function useAppUpdateCheck() {
   const token = useAppStore((state) => state.token);
   const deferred = useAppStore(
-    (state) => state.updateRequired?.deferred === true,
+    (state) => state.updateRequired?.deferred === true || state.whatsNew?.deferred === true,
   );
 
   // Also re-runs when the token changes (login, logout, refresh).
