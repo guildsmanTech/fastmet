@@ -12,7 +12,7 @@ export default {
   expo: {
     name: "FastMet",
     slug: "fastmet",
-    version: "1.0.0",
+    version: "1.0.1",
     orientation: "portrait",
     icon: "./assets/fastmet/icon.png",
     scheme: "fastmet",
