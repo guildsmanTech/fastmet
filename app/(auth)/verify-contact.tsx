@@ -1,0 +1,111 @@
+import {sendVerifyEmailCode} from "@/api/clientVerification";
+import CustomKeyAvoidingView from "@/components/CustomKeyAvoid";
+import {useAppStore} from "@/store/useAppStore";
+import {verificationError} from "@/utils/helpers/contactVerification";
+import {getDeviceId} from "@/utils/helpers/deviceId";
+import {SEND_OTP_TIMEOUT_MS} from "@/utils/helpers/network";
+import {Ionicons} from "@expo/vector-icons";
+import axios from "axios";
+import {router, useLocalSearchParams} from "expo-router";
+import * as SecureStore from "expo-secure-store";
+import {useState} from "react";
+import {Pressable, Text, TextInput, View} from "react-native";
+import {SafeAreaView} from "react-native-safe-area-context";
+import {RESEND_KEY, RESEND_TIMEOUT_SECONDS} from "./otp";
+
+export default function VerifyContact() {
+  const params = useLocalSearchParams<{kind?: "phone" | "email"; next?: "face"}>();
+  const byEmail = params.kind === "email";
+  const [value, setValue] = useState(() => byEmail ? useAppStore.getState().email ?? "" : "");
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState("");
+  const destination = byEmail ? value.trim().toLowerCase() : "63" + value;
+  const valid = byEmail ? /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(destination) : /^639\d{9}$/.test(destination);
+
+  const send = async () => {
+    if (!valid || loading) return;
+    if (!useAppStore.getState().token) {
+      router.replace("/(auth)/auth");
+      return;
+    }
+    const method = byEmail ? "verify-email" : "verify-phone";
+    setLoading(true);
+    setError("");
+    try {
+      if (byEmail) {
+        await sendVerifyEmailCode(destination);
+      } else {
+        await axios.post(
+          process.env.EXPO_PUBLIC_BASE_URL + "/api/auth/send-otp-client",
+          {phoneNumber: destination, deviceId: await getDeviceId()},
+          {timeout: SEND_OTP_TIMEOUT_MS},
+        );
+      }
+      await SecureStore.setItemAsync(
+        RESEND_KEY + "_" + method,
+        String(Date.now() + RESEND_TIMEOUT_SECONDS * 1000),
+      );
+      router.replace({pathname: "/(auth)/otp", params: {method, destination, next: params.next}});
+    } catch (err) {
+      setError(verificationError(err, "Couldn't send the code. Please try again."));
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  return (
+    <SafeAreaView className="flex-1 bg-white">
+      <Pressable
+        className="self-start p-4"
+        accessibilityLabel="Back"
+        onPress={() => router.canGoBack() ? router.back() : router.replace("/(drawer)/book")}
+      >
+        <Ionicons name="chevron-back" size={26} color="#FFA840" />
+      </Pressable>
+      <CustomKeyAvoidingView>
+        <View className="flex-1 justify-center gap-4 px-6">
+          <Text className="text-3xl font-bold text-gray-900">
+            {byEmail ? "Verify your email" : "Verify your mobile number"}
+          </Text>
+          <View className="flex-row items-center rounded-lg border border-gray-200 bg-gray-100 px-3">
+            {!byEmail && <Text className="mr-2 text-gray-700">+63</Text>}
+            <TextInput
+              value={value}
+              onChangeText={(text) => {
+                setValue(byEmail ? text : text.replace(/\D/g, "").replace(/^(?:63|0)/, "").slice(0, 10));
+                setError("");
+              }}
+              autoCapitalize="none"
+              keyboardType={byEmail ? "email-address" : "phone-pad"}
+              autoComplete={byEmail ? "email" : "tel-national"}
+              accessibilityLabel={byEmail ? "Email address" : "Mobile number"}
+              placeholder={byEmail ? "Email address" : "Mobile number"}
+              placeholderTextColor="#9CA3AF"
+              className="flex-1 py-4 text-gray-800"
+            />
+          </View>
+          {!!error && <Text accessibilityLiveRegion="polite" className="text-red-700">{error}</Text>}
+          <Pressable
+            disabled={!valid || loading}
+            onPress={send}
+            className={"items-center rounded-lg bg-lightPrimary py-4" + (valid && !loading ? "" : " opacity-50")}
+          >
+            <Text className="font-semibold text-white">{loading ? "Sending…" : "Send code"}</Text>
+          </Pressable>
+          {!byEmail && (
+            <Pressable
+              disabled={!valid || loading}
+              onPress={() => router.replace({
+                pathname: "/(auth)/text-in",
+                params: {phoneNumber: destination, attach: "1", next: params.next},
+              })}
+              className={"items-center py-2" + (valid ? "" : " opacity-50")}
+            >
+              <Text className="font-semibold text-darkPrimary">Text a code to FastMet</Text>
+            </Pressable>
+          )}
+        </View>
+      </CustomKeyAvoidingView>
+    </SafeAreaView>
+  );
+}

@@ -32,6 +32,8 @@ export type AppStore = BookSlice &
 type PersistedState = Pick<
   AppStore,
   | "phoneNumber"
+  | "phoneVerified"
+  | "emailVerified"
   | "accountOnHold"
   | "token"
   | "refreshToken"
@@ -66,14 +68,21 @@ export const useAppStore = create<AppStore>()(
       name: "fastmet-client-storage",
       // A fresh install starts at this build. Existing installs keep their
       // acknowledgement, or are eligible for notes on their first upgrade.
-      merge: (persisted, current) => ({
-        ...current,
-        whatsNewSeenBuild: persisted ? null : INSTALLED_BUILD,
-        ...(persisted as Partial<PersistedState> | undefined),
-      }),
+      merge: (persisted, current) => {
+        const stored = persisted as Partial<PersistedState> | undefined;
+        return {
+          ...current,
+          whatsNewSeenBuild: stored ? null : INSTALLED_BUILD,
+          ...stored,
+          phoneVerified: stored?.phoneVerified ??
+            (!!stored?.token && /^639\d{9}$/.test(stored.phoneNumber ?? "")),
+        };
+      },
       storage: createSecureStorage<PersistedState>(["token", "refreshToken"]),
       partialize: (state): PersistedState => ({
         phoneNumber: state.phoneNumber,
+        phoneVerified: state.phoneVerified,
+        emailVerified: state.emailVerified,
         accountOnHold: state.accountOnHold,
         token: state.token,
         refreshToken: state.refreshToken,

@@ -9,6 +9,8 @@ export type ApprovalStatus = "pending" | "approved" | "rejected";
 
 export interface AuthSlice {
   phoneNumber: string;
+  phoneVerified: boolean;
+  emailVerified: boolean;
   accountOnHold: boolean;
   id: string | null;
   registrationStep: number;
@@ -35,6 +37,8 @@ export const createAuthSlice: StateCreator<
   AuthSlice
 > = (set, get) => ({
   phoneNumber: "",
+  phoneVerified: false,
+  emailVerified: false,
   accountOnHold: false,
   id: null,
   registrationStep: 1,
@@ -61,6 +65,8 @@ export const createAuthSlice: StateCreator<
     useDriverLocationStore.getState().clearDriverLocationCache();
     set({
       phoneNumber: "",
+      phoneVerified: false,
+      emailVerified: false,
       accountOnHold: false,
       id: null,
       name: "",

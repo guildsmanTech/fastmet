@@ -148,6 +148,11 @@ export default function FaceVerification() {
   // flagged and waiting for review): pull its real state and move on rather
   // than offering a scan that can't succeed.
   const leaveIfAlreadyVerified = async (error: any): Promise<boolean> => {
+    if (error?.response?.data?.code === "EMAIL_NOT_VERIFIED") {
+      useAppStore.getState().setAuthData({emailVerified: false});
+      router.replace({pathname: "/(auth)/verify-contact", params: {kind: "email", next: "face"}});
+      return true;
+    }
     if (error?.response?.data?.code !== "ALREADY_VERIFIED") return false;
     try {
       const meta = await fetchAuthMeta();

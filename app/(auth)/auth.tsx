@@ -1,7 +1,9 @@
+import {sendLoginEmailCode} from "@/api/clientVerification";
+import {verificationError} from "@/utils/helpers/contactVerification";
 import CustomKeyAvoidingView from "@/components/CustomKeyAvoid";
 import LogoWithText from "@/components/LogoWithText";
 import { useAppStore } from "@/store/useAppStore";
-import { handleSendOtpError } from "@/utils/helpers/authGuardErrors";
+import { handleSendOtpError, routeAuthGuardError } from "@/utils/helpers/authGuardErrors";
 import { getDeviceId } from "@/utils/helpers/deviceId";
 import { SEND_OTP_TIMEOUT_MS } from "@/utils/helpers/network";
 import { Ionicons } from "@expo/vector-icons";
@@ -10,6 +12,7 @@ import { Link, router } from "expo-router";
 import * as SecureStore from "expo-secure-store";
 import React, { useState } from "react";
 import {
+  Alert,
   Platform,
   Pressable,
   Text,
@@ -22,8 +25,12 @@ import { RESEND_KEY, RESEND_TIMEOUT_SECONDS } from "./otp";
 const Auth = () => {
   const [checked, setChecked] = useState(false);
   const [phoneNumber, setPhoneNumber] = useState("");
+  const [email, setEmail] = useState("");
+  const [byEmail, setByEmail] = useState(false);
+  const validEmail = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim());
+  const valid = byEmail ? validEmail : /^9\d{9}$/.test(phoneNumber);
   const setLoading = useAppStore((s) => s.setLoading);
-  const [isValid, setIsValid] = useState(false);
+  const loading = useAppStore((s) => s.isLoading);
 
   const handleSignIn = async () => {
     const formattedPhoneNumber = `63${phoneNumber}`;
@@ -31,6 +38,13 @@ const Auth = () => {
 
     try {
       setLoading(true);
+      if (byEmail) {
+        const destination = email.trim().toLowerCase();
+        await sendLoginEmailCode(destination, deviceId);
+        await SecureStore.setItemAsync(`${RESEND_KEY}_email`, String(Date.now() + RESEND_TIMEOUT_SECONDS * 1000));
+        router.push({pathname: "/(auth)/otp", params: {method: "email", destination}});
+        return;
+      }
       const res = await axios.post(
         `${process.env.EXPO_PUBLIC_BASE_URL}/api/auth/send-otp-client`,
         {
@@ -51,6 +65,12 @@ const Auth = () => {
         router.replace("/(auth)/otp");
       }
     } catch (error: any) {
+      if (byEmail) {
+        if (!routeAuthGuardError(error, {deviceId})) {
+          Alert.alert("Couldn't send code", verificationError(error, "Please try again."));
+        }
+        return;
+      }
       handleSendOtpError(
         error,
         {deviceId, phoneNumber: formattedPhoneNumber},
@@ -85,50 +105,51 @@ const Auth = () => {
           <LogoWithText />
 
           <View className="gap-4">
-            {/* Mobile Number */}
-            <View className="gap-2">
-              <Text className="text-sm font-medium text-gray-700 ">
-                Mobile Number
-              </Text>
-
-              <View className="flex-row items-center px-3 bg-gray-100 border border-gray-200 rounded-lg">
-                <Text className="pr-2 mr-2 text-gray-600 border-r-2 border-lightPrimary">
-                  +63
-                </Text>
+            <View className="flex-row gap-3">
+              <Pressable
+                onPress={() => setByEmail(false)}
+                accessibilityRole="tab"
+                accessibilityState={{selected: !byEmail}}
+                className={`flex-1 items-center rounded-lg border p-3 ${byEmail ? "border-gray-200" : "border-darkPrimary bg-orange-50"}`}
+              >
+                <Text className="font-semibold text-gray-800">Mobile number</Text>
+              </Pressable>
+              <Pressable
+                onPress={() => setByEmail(true)}
+                accessibilityRole="tab"
+                accessibilityState={{selected: byEmail}}
+                className={`flex-1 items-center rounded-lg border p-3 ${byEmail ? "border-darkPrimary bg-orange-50" : "border-gray-200"}`}
+              >
+                <Text className="font-semibold text-gray-800">Email</Text>
+              </Pressable>
+            </View>
+            {byEmail ? (
+              <TextInput
+                value={email}
+                onChangeText={setEmail}
+                keyboardType="email-address"
+                autoCapitalize="none"
+                autoComplete="email"
+                accessibilityLabel="Email address"
+                placeholder="Enter email address"
+                placeholderTextColor="#9CA3AF"
+                className="rounded-lg border border-gray-200 bg-gray-100 px-3 py-4 text-gray-800"
+              />
+            ) : (
+              <View className="flex-row items-center rounded-lg border border-gray-200 bg-gray-100 px-3">
+                <Text className="mr-2 border-r-2 border-lightPrimary pr-2 text-gray-600">+63</Text>
                 <TextInput
                   value={phoneNumber}
-                  onChangeText={(value) => {
-                    // Remove all non-numeric characters
-                    let cleaned = value.replace(/[^0-9]/g, "");
-
-                    // Remove leading 0
-                    if (!cleaned.startsWith("9")) {
-                      cleaned = cleaned.substring(1);
-                    }
-
-                    // Enforce max length of 10 digits
-                    if (cleaned.length > 10) {
-                      cleaned = cleaned.slice(0, 10);
-                    }
-
-                    // Update state
-                    setPhoneNumber(cleaned);
-
-                    // Validate: must start with 9 and have 10 digits total
-                    const valid =
-                      cleaned.length === 10 && /^9\d{9}$/.test(cleaned);
-                    setIsValid(valid);
-                  }}
-                  keyboardType="numeric"
+                  onChangeText={(value) => setPhoneNumber(value.replace(/\D/g, "").replace(/^(?:63|0)/, "").slice(0, 10))}
+                  keyboardType="phone-pad"
+                  autoComplete="tel-national"
+                  accessibilityLabel="Mobile number"
                   placeholder="Enter mobile number"
                   placeholderTextColor="#9CA3AF"
                   className="flex-1 py-4 text-gray-800"
-                  style={{
-                    height: Platform.OS === "ios" ? 54 : 46,
-                  }}
                 />
               </View>
-            </View>
+            )}
 
             {/* Terms Checkbox */}
             <View className="flex-row justify-center gap-2 mt-4">
@@ -156,17 +177,29 @@ const Auth = () => {
 
             {/* Button */}
             <Pressable
-              disabled={!checked || !isValid}
+              disabled={!checked || !valid || loading}
               className={`mt-4 py-4 rounded-lg bg-lightPrimary items-center justify-center active:bg-darkPrimary ${
-                checked && isValid ? "" : "opacity-70"
+                checked && valid ? "" : "opacity-70"
               }`}
               style={{ height: Platform.OS === "ios" ? 50 : 46 }}
               onPress={handleSignIn}
             >
               <Text className="font-semibold text-center text-white">
-                Sign In
+                {byEmail ? "Send email code" : "Send SMS code"}
               </Text>
             </Pressable>
+            {!byEmail && (
+              <Pressable
+                disabled={!checked || !valid || loading}
+                onPress={() => router.push({
+                  pathname: "/(auth)/text-in",
+                  params: {phoneNumber: `63${phoneNumber}`},
+                })}
+                className={`items-center py-2 ${checked && valid ? "" : "opacity-40"}`}
+              >
+                <Text className="font-semibold text-darkPrimary">Text a code to FastMet</Text>
+              </Pressable>
+            )}
           </View>
         </View>
       </CustomKeyAvoidingView>

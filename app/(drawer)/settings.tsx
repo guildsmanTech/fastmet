@@ -319,7 +319,8 @@ const Settings = () => {
   const handleSendDeletionOtp = async () => {
     try {
       setOtpSending(true);
-      await sendOTPAccountDeletion();
+      const {phoneNumber, email, emailVerified} = useAppStore.getState();
+      await sendOTPAccountDeletion(!phoneNumber && !!email && emailVerified);
       setShowDeleteModal(false);
       deleteToOtp.after(() => setShowOtpModal(true));
     } catch (error: any) {
@@ -327,7 +328,7 @@ const Settings = () => {
       Toast.show({
         type: "error",
         text1: "Couldn't send code",
-        text2: error.response?.data?.error ?? "Please try again",
+        text2: error.response?.data?.message ?? error.response?.data?.error ?? "Please try again",
         topOffset: TOAST_TOP_OFFSET,
       });
     } finally {
@@ -536,6 +537,7 @@ const Settings = () => {
         onDismiss={deleteToOtp.onDismiss}
       />
       <DeleteAccountOtpModal
+        email={useAppStore.getState().email}
         isOpen={showOtpModal}
         setIsOpen={setShowOtpModal}
         phoneNumber={phoneNumber}

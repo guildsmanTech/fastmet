@@ -757,6 +757,13 @@ export default function PaymentMethod() {
         });
       }
 
+      if (data.code === "PHONE_NOT_VERIFIED" || data.code === "EMAIL_NOT_VERIFIED") {
+        const kind = data.code === "PHONE_NOT_VERIFIED" ? "phone" : "email";
+        useAppStore.getState().setAuthData(kind === "phone" ? {phoneVerified: false} : {emailVerified: false});
+        router.push({pathname: "/(auth)/verify-contact", params: {kind}});
+        return;
+      }
+
       if (data.approvalStatus) {
         useAppStore.getState().setAuthData({
           approvalStatus: data.approvalStatus as

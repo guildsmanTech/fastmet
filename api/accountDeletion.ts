@@ -44,6 +44,11 @@ export const cancelAccountDeletion = async (): Promise<{
   return res.data;
 };
 
-export const sendOTPAccountDeletion = async () => {
-  await api.post("/profile/send-otp-deletion");
+export const sendOTPAccountDeletion = async (byEmail = false) => {
+  await api.post(byEmail ? "/profile/deletion/email/send" : "/profile/send-otp-deletion", {});
+};
+
+export const verifyEmailDeletion = async (otpCode: string): Promise<string> => {
+  const {data} = await api.post<{verifyToken: string}>("/profile/deletion/email/verify", {otpCode});
+  return data.verifyToken;
 };

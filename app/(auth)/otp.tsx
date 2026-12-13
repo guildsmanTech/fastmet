@@ -1,8 +1,6 @@
 import CustomKeyAvoidingView from "@/components/CustomKeyAvoid";
 import { Countdown } from "@/components/Timers";
-import { ApprovalStatus } from "@/store/slices/authSlice";
 import { useAppStore } from "@/store/useAppStore";
-import { UserAddress } from "@/types/user";
 import {
   handleSendOtpError,
   routeAuthGuardError,
@@ -15,7 +13,7 @@ import {
 } from "@/utils/helpers/network";
 import { Ionicons } from "@expo/vector-icons";
 import axios from "axios";
-import { Href, router } from "expo-router";
+import { router, useLocalSearchParams } from "expo-router";
 import * as SecureStore from "expo-secure-store";
 import React, { useEffect, useRef, useState } from "react";
 import {
@@ -28,6 +26,9 @@ import {
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import Toast from "react-native-toast-message";
+import {attachClientPhone, confirmClientEmail, loginWithOtpProof, sendLoginEmailCode, sendVerifyEmailCode, verifyLoginEmailCode} from "@/api/clientVerification";
+import {completeClientSignIn, LoginResponse} from "@/utils/helpers/clientSignIn";
+import {finishContactVerification, verificationError} from "@/utils/helpers/contactVerification";
 import {TOAST_TOP_OFFSET} from "@/config/toastOffset";
 
 // Matches the code's 5-minute validity: "Resend" opens when the code expires.
@@ -36,28 +37,16 @@ export const RESEND_TIMEOUT_SECONDS = 300;
 export const RESEND_KEY = "resend_available_at";
 const OTP_VALIDITY_SECONDS = 300;
 
-type LoginResponse = {
-  success: boolean;
-  accessToken: string;
-  refreshToken: string;
-  client: {
-    id: string;
-    phoneNumber: string;
-    registrationStep: number;
-    approvalStatus: ApprovalStatus;
-    fullName: string;
-    profilePictureUrl: string;
-    address: UserAddress | null;
-    gender?: "male" | "female";
-    preRegistered: boolean;
-    email: string | null;
-    deletionStatus?: "active" | "pending_deletion" | "deleted";
-    deletionScheduledAt?: string | null;
-  };
-  status: "new" | "existing" | "pre-registered";
-};
-
-export default function PhoneOTPScreen() {
+export default function OTPScreen() {
+  const params = useLocalSearchParams<{
+    method?: "email" | "verify-email" | "verify-phone";
+    destination?: string;
+    next?: "face";
+  }>();
+  const method = params.method ?? "sms";
+  const forEmail = method === "email" || method === "verify-email";
+  const destination = params.destination ?? useAppStore.getState().phoneNumber;
+  const resendKey = method === "sms" ? RESEND_KEY : `${RESEND_KEY}_${method}`;
   const [otp, setOtp] = useState(["", "", "", "", "", ""]);
   const [error, setError] = useState("");
   const [isVerifying, setIsVerifying] = useState(false);
@@ -78,7 +67,7 @@ export default function PhoneOTPScreen() {
 
   useEffect(() => {
     const initCountdown = async () => {
-      const stored = await SecureStore.getItemAsync(RESEND_KEY);
+      const stored = await SecureStore.getItemAsync(resendKey);
       if (!stored) {
         setCanResend(true);
         return;
@@ -91,14 +80,14 @@ export default function PhoneOTPScreen() {
         setInitialResendSeconds(remaining);
         setCanResend(false);
       } else {
-        await SecureStore.deleteItemAsync(RESEND_KEY);
+        await SecureStore.deleteItemAsync(resendKey);
         setCanResend(true);
       }
     };
 
     initCountdown();
     setTimeout(() => inputRefs.current[0]?.focus(), 50);
-  }, []);
+  }, [resendKey]);
 
   const clearOTPInputs = () => {
     setOtp(["", "", "", "", "", ""]);
@@ -121,18 +110,20 @@ export default function PhoneOTPScreen() {
       setIsResending(true);
       setLoading(true);
 
-      await axios.post(
-        `${process.env.EXPO_PUBLIC_BASE_URL}/api/auth/send-otp-client`,
-        {
-          phoneNumber: useAppStore.getState().phoneNumber,
-          deviceId,
-        },
-        // The server sends the SMS before answering.
-        { timeout: SEND_OTP_TIMEOUT_MS },
-      );
+      if (method === "email") {
+        await sendLoginEmailCode(destination, deviceId);
+      } else if (method === "verify-email") {
+        await sendVerifyEmailCode(destination);
+      } else {
+        await axios.post(
+          `${process.env.EXPO_PUBLIC_BASE_URL}/api/auth/send-otp-client`,
+          {phoneNumber: destination, deviceId},
+          {timeout: SEND_OTP_TIMEOUT_MS},
+        );
+      }
 
       const availableAt = Date.now() + RESEND_TIMEOUT_SECONDS * 1000;
-      await SecureStore.setItemAsync(RESEND_KEY, String(availableAt));
+      await SecureStore.setItemAsync(resendKey, String(availableAt));
 
       setInitialResendSeconds(RESEND_TIMEOUT_SECONDS);
       setIsLocked(false);
@@ -144,12 +135,16 @@ export default function PhoneOTPScreen() {
       Toast.show({
         type: "success",
         text1: "Code sent",
-        text2: "Please check your messages",
+        text2: forEmail ? "Check your inbox" : "Please check your messages",
         position: "top",
         visibilityTime: 5000,
         topOffset: TOAST_TOP_OFFSET,
       });
     } catch (error: any) {
+      if (method !== "sms") {
+        setError(verificationError(error, "Couldn't resend the code."));
+        return;
+      }
       if (
         handleSendOtpError(
           error,
@@ -217,113 +212,27 @@ export default function PhoneOTPScreen() {
     try {
       const deviceId = await getDeviceId();
 
-      const { data } = await axios.post<LoginResponse>(
-        `${process.env.EXPO_PUBLIC_BASE_URL}/api/client/auth/login`,
-        { deviceId },
-        {
-          headers: { Authorization: `Bearer ${verifyToken}` },
-          timeout: REQUEST_TIMEOUT_MS,
-        },
-      );
+      if (method === "verify-phone") {
+        const verified = await attachClientPhone(verifyToken, "sms");
+        useAppStore.getState().setAuthData(verified);
+        pendingVerifyToken.current = null;
+        await SecureStore.deleteItemAsync(resendKey);
+        finishContactVerification(params.next);
+        return;
+      }
+
+      const data = method === "email"
+        ? await loginWithOtpProof(verifyToken, deviceId)
+        : (await axios.post<LoginResponse>(
+            `${process.env.EXPO_PUBLIC_BASE_URL}/api/client/auth/login`,
+            {deviceId},
+            {headers: {Authorization: `Bearer ${verifyToken}`}, timeout: REQUEST_TIMEOUT_MS},
+          )).data;
 
       if (data.success) {
         pendingVerifyToken.current = null;
-        await SecureStore.deleteItemAsync(RESEND_KEY);
-
-        useAppStore.getState().setAuthData({
-          token: data.accessToken,
-          refreshToken: data.refreshToken,
-          id: data.client.id,
-          phoneNumber: data.client.phoneNumber,
-          registrationStep: data.client.registrationStep ?? 1,
-          approvalStatus: data.client.approvalStatus ?? "pending",
-          name: data.client.fullName,
-          profilePictureUrl: data.client.profilePictureUrl,
-          address: data.client.address,
-          gender: data.client.gender,
-          preRegistered: data.client.preRegistered,
-          email: data.client.email,
-        });
-
-        if (data.client.deletionStatus === "pending_deletion") {
-          Toast.show({
-            type: "info",
-            text1: "Account pending deletion",
-            text2: "Cancel deletion to keep using Fastmet.",
-            position: "top",
-            visibilityTime: 5_000,
-            swipeable: true,
-            topOffset: TOAST_TOP_OFFSET,
-          });
-          router.replace({
-            pathname: "/(auth)/account-pending-deletion",
-            params: {
-              scheduledAt: data.client.deletionScheduledAt
-                ? String(data.client.deletionScheduledAt)
-                : "",
-            },
-          });
-          return;
-        }
-
-        const message =
-          data.status === "existing"
-            ? "Welcome to FastMet"
-            : "Thank you for pre-registering with Fastmet";
-
-        const step = data.client.registrationStep ?? 1;
-        const status = data.client.approvalStatus ?? "pending";
-
-        if (status === "approved") {
-          Toast.show({
-            type: "success",
-            text1: "Verified!",
-            text2: message,
-            position: "top",
-            visibilityTime: 5_000,
-            swipeable: true,
-            topOffset: TOAST_TOP_OFFSET,
-          });
-        } else if (step < 2) {
-          Toast.show({
-            type: "info",
-            text1: "Complete your profile to book",
-            text2: "You can skip this step for now.",
-            position: "top",
-            visibilityTime: 5_000,
-            swipeable: true,
-            topOffset: TOAST_TOP_OFFSET,
-          });
-          router.replace("/(auth)/profile-register");
-          return;
-        } else if (step < 3) {
-          Toast.show({
-            type: "info",
-            text1: "Face verification required to book",
-            text2: "Verify your face when you are ready.",
-            position: "top",
-            visibilityTime: 5_000,
-            swipeable: true,
-            topOffset: TOAST_TOP_OFFSET,
-          });
-          router.replace("/(auth)/face-verification" as Href);
-          return;
-        } else if (status === "rejected") {
-          router.replace("/(auth)/verification-rejected" as Href);
-          return;
-        } else {
-          Toast.show({
-            type: "info",
-            text1: "Verification in progress",
-            text2: "You can browse while we review your account.",
-            position: "top",
-            visibilityTime: 5_000,
-            swipeable: true,
-            topOffset: TOAST_TOP_OFFSET,
-          });
-        }
-
-        router.replace("/(drawer)/book");
+        await SecureStore.deleteItemAsync(resendKey);
+        completeClientSignIn(data);
       }
     } catch (error: any) {
       const statusCode: number | undefined = error.response?.status;
@@ -338,10 +247,13 @@ export default function PhoneOTPScreen() {
         return;
       }
 
-      if (statusCode === 401) {
+      if (statusCode === 400 || statusCode === 403 || statusCode === 409) {
+        pendingVerifyToken.current = null;
+        setError(verificationError(error, "Couldn't complete verification."));
+      } else if (statusCode === 401) {
         // verifyToken JWT expired between verify and login steps
         pendingVerifyToken.current = null;
-        Alert.alert("Session Expired", "Please verify your number again.");
+        Alert.alert("Session Expired", "Request a new code and try again.");
       } else {
         // Transient failure (500, network) — allow retry with cached verifyToken
         Alert.alert(
@@ -382,21 +294,28 @@ export default function PhoneOTPScreen() {
 
     let verifyToken: string;
     try {
-      const { data: otpData } = await axios.post<{
-        success: boolean;
-        verifyToken: string;
-      }>(
-        `${process.env.EXPO_PUBLIC_BASE_URL}/api/auth/verify-otp`,
-        {
-          phoneNumber: useAppStore.getState().phoneNumber,
-          otpCode,
-        },
-        { timeout: REQUEST_TIMEOUT_MS },
-      );
-      verifyToken = otpData.verifyToken;
+      if (method === "verify-email") {
+        const verified = await confirmClientEmail(destination, otpCode);
+        useAppStore.getState().setAuthData({email: verified.email, emailVerified: true});
+        await SecureStore.deleteItemAsync(resendKey);
+        setIsVerifying(false);
+        setLoading(false);
+        finishContactVerification(params.next);
+        return;
+      }
+      if (method === "email") {
+        verifyToken = await verifyLoginEmailCode(destination, await getDeviceId(), otpCode);
+      } else {
+        const {data} = await axios.post<{success: boolean; verifyToken: string}>(
+          `${process.env.EXPO_PUBLIC_BASE_URL}/api/auth/verify-otp`,
+          {phoneNumber: destination, otpCode},
+          {timeout: REQUEST_TIMEOUT_MS},
+        );
+        verifyToken = data.verifyToken;
+      }
     } catch (error: any) {
       const statusCode: number | undefined = error.response?.status;
-      const errorMessage: string | undefined = error.response?.data?.error;
+      const errorMessage = verificationError(error, "");
 
       if (statusCode === 400) {
         if (errorMessage?.includes("expired")) {
@@ -465,14 +384,14 @@ export default function PhoneOTPScreen() {
         <View className="flex-1 justify-center items-center px-6">
           {/* Title */}
           <Text className="text-3xl font-extrabold text-[#111] mb-3">
-            Verify Your Number
+            {forEmail ? "Verify Your Email" : "Verify Your Number"}
           </Text>
 
           {/* Subtitle */}
           <Text className="mb-2 text-base leading-6 text-center text-gray-500">
             Enter the 6-digit verification code sent to{" "}
             <Text className="font-semibold text-[#111] underline">
-              {formatPHNumber(useAppStore.getState().phoneNumber)}
+              {forEmail ? destination : formatPHNumber(destination)}
             </Text>
           </Text>
 
@@ -608,14 +527,40 @@ export default function PhoneOTPScreen() {
             )}
           </Pressable>
 
+          {!forEmail && (
+            <Pressable
+              disabled={isLoading}
+              onPress={() => {
+                const href = {
+                  pathname: "/(auth)/text-in" as const,
+                  params: {phoneNumber: destination, attach: method === "verify-phone" ? "1" : undefined, next: params.next},
+                };
+                if (method === "verify-phone") router.replace(href);
+                else router.push(href);
+              }}
+              className="mb-4 items-center"
+            >
+              <Text className="font-semibold text-darkPrimary">Text a code to FastMet</Text>
+            </Pressable>
+          )}
+
           {/* Change Number */}
           <Pressable
-            onPress={() => router.push("/(auth)/auth")}
+            onPress={() => {
+              if (method === "verify-email" || method === "verify-phone") {
+                router.replace({pathname: "/(auth)/verify-contact", params: {
+                  kind: forEmail ? "email" : "phone",
+                  next: params.next,
+                }});
+              } else {
+                router.replace("/(auth)/auth");
+              }
+            }}
             disabled={isLoading}
             className="items-center active:opacity-70"
           >
             <Text className="text-sm font-medium text-gray-600">
-              Wrong number? Change it
+              {forEmail ? "Change email address" : "Change mobile number"}
             </Text>
           </Pressable>
         </View>

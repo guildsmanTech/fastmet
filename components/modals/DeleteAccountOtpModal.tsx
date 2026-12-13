@@ -1,4 +1,4 @@
-import {sendOTPAccountDeletion} from "@/api/accountDeletion";
+import {sendOTPAccountDeletion, verifyEmailDeletion} from "@/api/accountDeletion";
 import {Countdown} from "@/components/Timers";
 import {formatPHNumber} from "@/utils/helpers/format";
 import {REQUEST_TIMEOUT_MS} from "@/utils/helpers/network";
@@ -23,6 +23,7 @@ type Props = {
   isOpen: boolean;
   setIsOpen: (open: boolean) => void;
   phoneNumber: string;
+  email?: string | null;
   onVerifySuccess: (verifyToken: string) => void;
   loading?: boolean; // true while parent is submitting the final delete request
 };
@@ -31,9 +32,11 @@ export default function DeleteAccountOtpModal({
   isOpen,
   setIsOpen,
   phoneNumber,
+  email,
   onVerifySuccess,
   loading = false,
 }: Props) {
+  const byEmail = !phoneNumber && !!email;
   const [otp, setOtp] = useState(["", "", "", "", "", ""]);
   const [error, setError] = useState("");
   const [isVerifying, setIsVerifying] = useState(false);
@@ -106,7 +109,7 @@ export default function DeleteAccountOtpModal({
     setIsResending(true);
     setError("");
     try {
-      await sendOTPAccountDeletion();
+      await sendOTPAccountDeletion(byEmail);
       clearInputs();
       setIsLocked(false);
       setOtpExpired(false);
@@ -114,7 +117,7 @@ export default function DeleteAccountOtpModal({
       setOtpTimerKey((k) => k + 1);
       setResendTimerKey((k) => k + 1);
     } catch (err: any) {
-      setError(err.response?.data?.error ?? "Failed to resend code");
+      setError(err.response?.data?.message ?? err.response?.data?.error ?? "Failed to resend code");
     } finally {
       setIsResending(false);
     }
@@ -132,15 +135,17 @@ export default function DeleteAccountOtpModal({
     setError("");
 
     try {
-      const {data} = await axios.post<{success: boolean; verifyToken: string}>(
-        `${process.env.EXPO_PUBLIC_BASE_URL}/api/auth/verify-otp`,
-        {phoneNumber, otpCode},
-        {timeout: REQUEST_TIMEOUT_MS},
-      );
-      onVerifySuccess(data.verifyToken);
+      const verifyToken = byEmail
+        ? await verifyEmailDeletion(otpCode)
+        : (await axios.post<{success: boolean; verifyToken: string}>(
+            `${process.env.EXPO_PUBLIC_BASE_URL}/api/auth/verify-otp`,
+            {phoneNumber, otpCode},
+            {timeout: REQUEST_TIMEOUT_MS},
+          )).data.verifyToken;
+      onVerifySuccess(verifyToken);
     } catch (err: any) {
       const statusCode: number | undefined = err.response?.status;
-      const msg: string | undefined = err.response?.data?.error;
+      const msg: string | undefined = err.response?.data?.message ?? err.response?.data?.error;
 
       if (statusCode === 400 && msg?.includes("expired")) {
         setOtpExpired(true);
@@ -188,7 +193,7 @@ export default function DeleteAccountOtpModal({
             <Text className="text-sm leading-5 text-center text-gray-600">
               Enter the 6-digit code sent to{" "}
               <Text className="font-semibold text-gray-800">
-                {formatPHNumber(phoneNumber)}
+                {byEmail ? email : formatPHNumber(phoneNumber)}
               </Text>
             </Text>
 

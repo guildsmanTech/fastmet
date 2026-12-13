@@ -5,6 +5,10 @@ export type AuthMetaResponse = {
   success: boolean;
   registrationStep: number;
   approvalStatus: ApprovalStatus;
+  phoneNumber: string;
+  phoneVerified: boolean;
+  email: string | null;
+  emailVerified: boolean;
   // Admins can change these (support request). Missing on older servers.
   fullName?: string | null;
   gender?: "male" | "female" | null;

@@ -13,6 +13,10 @@ async function syncAuthMeta(isCancelled: () => boolean = () => false) {
     useAppStore.getState().setAuthData({
       registrationStep: meta.registrationStep,
       approvalStatus: meta.approvalStatus,
+      email: meta.email,
+      emailVerified: meta.emailVerified,
+      phoneNumber: meta.phoneNumber,
+      phoneVerified: meta.phoneVerified,
       // Picks up a name/gender/photo change made by an admin.
       ...profilePatch(meta),
     });

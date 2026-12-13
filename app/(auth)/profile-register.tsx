@@ -1,16 +1,11 @@
 import CustomKeyAvoidingView from "@/components/CustomKeyAvoid";
 import {refreshSupportSummary} from "@/queries/supportQueries";
 import AddressInput from "@/components/inputs/AddressInput";
-import { useAllowedDomains } from "@/hooks/useAllowedDomains";
 import { useAuthGuard } from "@/hooks/useAuthGuard";
 import api from "@/lib/axios";
 import { ProfileSchema } from "@/schemas/authSchema";
 import { useAppStore } from "@/store/useAppStore";
 import { NewUser, UserAddress } from "@/types/user";
-import {
-  allowedDomainsMessage,
-  isAllowedEmailDomain,
-} from "@/utils/helpers/emailDomain";
 import { openGallery } from "@/utils/helpers/imagePicker";
 import { UPLOAD_TIMEOUT_MS } from "@/utils/helpers/network";
 import { validateForm } from "@/utils/helpers/validateForm";
@@ -19,16 +14,15 @@ import { isAxiosError } from "axios";
 import { Image } from "expo-image";
 import { router, type Href } from "expo-router";
 import React, { useCallback, useState } from "react";
-import { Alert, Platform, Pressable, Text, TextInput, View } from "react-native";
+import { Alert, Pressable, Text, TextInput, View } from "react-native";
 import { Dropdown } from "react-native-element-dropdown";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 export default function ProfileRegistration() {
-  const [form, setForm] = useState<NewUser>({
+  const [form, setForm] = useState<Omit<NewUser, "email">>({
     fullName: "",
     address: null,
     gender: "",
-    email: "",
     profilePictureUrl: "",
   });
   const [errors, setErrors] = useState<Record<string, string>>({});
@@ -36,7 +30,10 @@ export default function ProfileRegistration() {
   const [selectedAsset, setSelectedAsset] = useState<any>(null);
   const setLoading = useAppStore((state) => state.setLoading);
   const loading = useAppStore((state) => state.isLoading);
-  const allowedDomains = useAllowedDomains();
+  const email = useAppStore((state) => state.email);
+  const emailVerified = useAppStore((state) => state.emailVerified);
+  const phoneNumber = useAppStore((state) => state.phoneNumber);
+  const phoneVerified = useAppStore((state) => state.phoneVerified);
 
   const pickProfilePic = async () => {
     const result = await openGallery();
@@ -55,8 +52,11 @@ export default function ProfileRegistration() {
   }, []);
 
   const onSubmit = async () => {
+    if (!phoneVerified || !emailVerified) {
+      router.push({pathname: "/(auth)/verify-contact", params: {kind: phoneVerified ? "email" : "phone"}});
+      return;
+    }
     const result = validateForm(ProfileSchema, {
-      email: form.email,
       fullName: form.fullName,
       address: form.address?.fullAddress,
       street: form.address?.street,
@@ -68,13 +68,6 @@ export default function ProfileRegistration() {
       setErrors(result.errors);
       return;
     }
-    if (
-      !form.email?.trim() ||
-      !isAllowedEmailDomain(form.email, allowedDomains)
-    ) {
-      setErrors({ email: allowedDomainsMessage(allowedDomains) });
-      return;
-    }
     setErrors({});
 
     if (!isAuthenticated()) return;
@@ -83,7 +76,6 @@ export default function ProfileRegistration() {
     const formData = new FormData();
     formData.append("fullName", form.fullName.trim());
     formData.append("gender", form.gender);
-    if (form.email) formData.append("email", form.email);
     if (form.address) {
       formData.append("addressName", form.address.name);
       formData.append("addressFullAddress", form.address.fullAddress);
@@ -135,11 +127,8 @@ export default function ProfileRegistration() {
     } catch (error) {
       console.error("Error registering profile:", error);
       if (isAxiosError(error) && error.response?.status === 409) {
-        setErrors({
-          email:
-            error.response.data?.message ??
-            "This email is already in use. Please use a different email.",
-        });
+        const kind = error.response.data?.code === "PHONE_NOT_VERIFIED" ? "phone" : "email";
+        router.push({pathname: "/(auth)/verify-contact", params: {kind}});
         return;
       }
       const message = isAxiosError(error)
@@ -207,34 +196,26 @@ export default function ProfileRegistration() {
             )}
           </View>
 
-          <View>
-            <Text className="mb-2 text-sm font-medium text-gray-700">
-              Email <Text className="text-red-500">*</Text>
-            </Text>
-
-            <TextInput
-              value={form.email}
-              returnKeyType="done"
-              keyboardType="email-address"
-              autoCapitalize="none"
-              autoCorrect={false}
-              onChangeText={(text) => onFormChange("email", text)}
-              placeholder="name@gmail.com"
-              placeholderTextColor="#9CA3AF"
-              className={`px-4 text-gray-800 bg-gray-50 border rounded-xl ${errors.email ? "border-red-500" : "border-gray-200"
-                }`}
-              style={{ height: Platform.OS === "ios" ? 48 : 46 }}
-            />
-
-            {errors.email ? (
-              <Text className="mt-1 ml-1 text-xs text-red-500">
-                {errors.email}
+          <View className="gap-3">
+            <Pressable
+              className="rounded-xl border border-gray-200 bg-gray-50 px-4 py-3"
+              disabled={phoneVerified}
+              onPress={() => router.push({pathname: "/(auth)/verify-contact", params: {kind: "phone"}})}
+            >
+              <Text className="font-medium text-gray-800">
+                {phoneVerified ? "Mobile number verified" : "Verify mobile number"}
               </Text>
-            ) : (
-              <Text className="mt-1 ml-1 text-xs text-gray-400">
-                {allowedDomainsMessage(allowedDomains)}.
+              {!!phoneNumber && <Text className="text-sm text-gray-600">{phoneNumber}</Text>}
+            </Pressable>
+            <Pressable
+              className="rounded-xl border border-gray-200 bg-gray-50 px-4 py-3"
+              onPress={() => router.push({pathname: "/(auth)/verify-contact", params: {kind: phoneVerified ? "email" : "phone"}})}
+            >
+              <Text className="font-medium text-gray-800">
+                {emailVerified ? "Email verified" : "Verify email"}
               </Text>
-            )}
+              {!!email && <Text className="text-sm text-gray-600">{email}</Text>}
+            </Pressable>
           </View>
 
           <AddressInput

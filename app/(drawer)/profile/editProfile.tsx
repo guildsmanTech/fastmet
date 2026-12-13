@@ -1,15 +1,10 @@
 import CustomKeyAvoidingView from "@/components/CustomKeyAvoid";
 import AddressInput from "@/components/inputs/AddressInput";
-import {useAllowedDomains} from "@/hooks/useAllowedDomains";
 import {useAuthGuard} from "@/hooks/useAuthGuard";
 import api from "@/lib/axios";
 import {ProfileSchema} from "@/schemas/authSchema";
 import {useAppStore} from "@/store/useAppStore";
 import {NewUser, UserAddress} from "@/types/user";
-import {
-  allowedDomainsMessage,
-  isAllowedEmailDomain,
-} from "@/utils/helpers/emailDomain";
 import {openGallery} from "@/utils/helpers/imagePicker";
 import {UPLOAD_TIMEOUT_MS} from "@/utils/helpers/network";
 import {validateForm} from "@/utils/helpers/validateForm";
@@ -21,7 +16,6 @@ import React, {useCallback, useEffect, useRef, useState} from "react";
 import {
   findNodeHandle,
   Keyboard,
-  Platform,
   Pressable,
   ScrollView,
   Text,
@@ -34,29 +28,29 @@ import {SafeAreaView, useSafeAreaInsets} from "react-native-safe-area-context";
 import Toast from "react-native-toast-message";
 import {TOAST_TOP_OFFSET} from "@/config/toastOffset";
 
+type ProfileForm = Omit<NewUser, "email">;
+
 const EditProfile = () => {
   const {isAuthenticated} = useAuthGuard();
-  const allowedDomains = useAllowedDomains();
+  const emailVerified = useAppStore((state) => state.emailVerified);
 
   const inset = useSafeAreaInsets();
   const headerHeight = useHeaderHeight();
 
   const numRef = useRef<TextInput>(null);
   const scrollRef = useRef<ScrollView>(null);
-  const [form, setForm] = useState<NewUser>({
+  const [form, setForm] = useState<ProfileForm>({
     fullName: "",
     address: null,
     gender: "",
     profilePictureUrl: "",
-    email: "",
   });
   // Store original values to compare against
-  const [originalForm, setOriginalForm] = useState<NewUser>({
+  const [originalForm, setOriginalForm] = useState<ProfileForm>({
     fullName: "",
     address: null,
     gender: "",
     profilePictureUrl: "",
-    email: "",
   });
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [selectedAsset, setSelectedAsset] = useState<any>(null);
@@ -78,12 +72,11 @@ const EditProfile = () => {
       profilePictureUrl: profilePictureUrl,
       address: address,
       gender: gender || "",
-      email: email || "",
     };
 
     setForm(initialData);
     setOriginalForm(initialData); // Store original values
-  }, [name, profilePictureUrl, address, gender, email]);
+  }, [name, profilePictureUrl, address, gender]);
 
   // Track keyboard visibility
   useEffect(() => {
@@ -136,8 +129,7 @@ const EditProfile = () => {
     return (
       form.fullName !== originalForm.fullName ||
       addressChanged ||
-      form.gender !== originalForm.gender ||
-      form.email !== originalForm.email
+      form.gender !== originalForm.gender
     );
   };
 
@@ -180,7 +172,6 @@ const EditProfile = () => {
 
   const onSubmit = async () => {
     const result = validateForm(ProfileSchema, {
-      email: form.email,
       fullName: form.fullName,
       address: form.address?.fullAddress,
       street: form.address?.street,
@@ -192,13 +183,6 @@ const EditProfile = () => {
       setErrors(result.errors);
       return;
     }
-    if (
-      !form.email?.trim() ||
-      !isAllowedEmailDomain(form.email, allowedDomains)
-    ) {
-      setErrors({email: allowedDomainsMessage(allowedDomains)});
-      return;
-    }
     setErrors({});
 
     if (!isAuthenticated()) return;
@@ -208,7 +192,6 @@ const EditProfile = () => {
     const formData = new FormData();
     formData.append("fullName", form.fullName);
     formData.append("gender", form.gender);
-    formData.append("email", form.email || "");
     // Send structured address data
     if (form.address) {
       formData.append("addressName", form.address.name);
@@ -367,36 +350,13 @@ const EditProfile = () => {
           </View>
 
           {/* Email */}
-          <View>
-            <Text className="mb-2 text-sm font-medium text-gray-700">
-              Email <Text className="text-red-500">*</Text>
-            </Text>
-
-            <TextInput
-              value={form.email}
-              returnKeyType="done"
-              keyboardType="email-address"
-              autoCapitalize="none"
-              autoCorrect={false}
-              onChangeText={(text) => onFormChange("email", text)}
-              placeholder="name@gmail.com"
-              placeholderTextColor="#9CA3AF"
-              className={`px-4 text-gray-800 bg-gray-50 border rounded-xl ${
-                errors.email ? "border-red-500" : "border-gray-200"
-              }`}
-              style={{height: Platform.OS === "ios" ? 48 : 46}}
-            />
-
-            {errors.email ? (
-              <Text className="mt-1 ml-1 text-xs text-red-500">
-                {errors.email}
-              </Text>
-            ) : (
-              <Text className="mt-1 ml-1 text-xs text-gray-400">
-                {allowedDomainsMessage(allowedDomains)}.
-              </Text>
-            )}
-          </View>
+          <Pressable
+            className="rounded-xl border border-gray-200 bg-gray-50 px-4 py-3"
+            onPress={() => router.push({pathname: "/(auth)/verify-contact", params: {kind: "email"}})}
+          >
+            <Text className="font-medium text-gray-800">{emailVerified ? "Change email" : "Verify email"}</Text>
+            {!!email && <Text className="text-sm text-gray-600">{email}</Text>}
+          </Pressable>
 
           {/* Address */}
           <AddressInput

@@ -55,6 +55,10 @@ const SheetButton = ({next, isLast}: {next: () => void; isLast?: boolean}) => {
       useAppStore.getState().setAuthData({
         registrationStep: meta.registrationStep,
         approvalStatus: meta.approvalStatus,
+        email: meta.email,
+        emailVerified: meta.emailVerified,
+        phoneNumber: meta.phoneNumber,
+        phoneVerified: meta.phoneVerified,
       });
       return meta.approvalStatus;
     } catch {
@@ -95,6 +99,11 @@ const SheetButton = ({next, isLast}: {next: () => void; isLast?: boolean}) => {
 
   // Last checks, so people can finish their profile and verification first.
   const nextIfLaunched = async () => {
+    const {phoneVerified, emailVerified} = useAppStore.getState();
+    if (!phoneVerified || !emailVerified) {
+      router.push({pathname: "/(auth)/verify-contact", params: {kind: phoneVerified ? "email" : "phone"}});
+      return;
+    }
     const fee = await checkOutstandingFee();
     if (fee) {
       setFeeDue(fee);
@@ -131,6 +140,10 @@ const SheetButton = ({next, isLast}: {next: () => void; isLast?: boolean}) => {
     }
 
     if (!hasSubmittedId(registrationStep)) {
+      if (!useAppStore.getState().emailVerified) {
+        router.push({pathname: "/(auth)/verify-contact", params: {kind: "email", next: "face"}});
+        return;
+      }
       Toast.show({
         type: "info",
         text1: "Face verification required",
