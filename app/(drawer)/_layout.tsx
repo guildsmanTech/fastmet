@@ -135,7 +135,6 @@ export default function DrawerLayout() {
 
   useEffect(() => {
     useAppStore.getState().fetchBookingTypes();
-    useAppStore.getState().fetchVehicles();
   }, []);
 
   // Back online: reload the lists that failed while offline. Fires only on

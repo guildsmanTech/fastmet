@@ -1,6 +1,7 @@
 import { IVehicleType } from "@/types/vehicle";
 import { fetchWithTimeout } from "@/utils/helpers/network";
 import { StateCreator } from "zustand";
+import type { BookSlice } from "./bookSlice";
 
 export interface VehicleSlice {
   vehicles: IVehicleType[];
@@ -10,16 +11,22 @@ export interface VehicleSlice {
   fetchVehicles: () => Promise<void>;
 }
 
-export const createVehicleSlice: StateCreator<VehicleSlice> = (set) => ({
+export const createVehicleSlice: StateCreator<
+  VehicleSlice & Pick<BookSlice, "selectedVehicle" | "addedServices">,
+  [],
+  [],
+  VehicleSlice
+> = (set, get) => ({
   vehicles: [],
   vehicleLoading: false,
   vehicleError: null,
 
   fetchVehicles: async () => {
+    if (get().vehicleLoading) return;
     set({ vehicleLoading: true, vehicleError: null });
     try {
       const res = await fetchWithTimeout(
-        `${process.env.EXPO_PUBLIC_BASE_URL}/api/vehicles?includeInactive=false`,
+        `${process.env.EXPO_PUBLIC_BASE_URL}/api/vehicles?forBooking=true`,
         {
           method: "GET",
           headers: {
@@ -32,9 +39,16 @@ export const createVehicleSlice: StateCreator<VehicleSlice> = (set) => ({
         throw new Error(`Failed to fetch vehicles: ${res.status}`);
       }
 
-      const vehicle = await res.json();
-
-      set({ vehicles: vehicle });
+      const vehicles: IVehicleType[] = await res.json();
+      set(({selectedVehicle}) => {
+        if (!selectedVehicle) return { vehicles };
+        const vehicle = vehicles.find((v) => v._id === selectedVehicle._id);
+        const variantId = selectedVehicle.variant?._id;
+        if (!vehicle || (variantId && !vehicle.variants.some((v) => v._id === variantId))) {
+          return { vehicles, selectedVehicle: null, addedServices: [] };
+        }
+        return { vehicles };
+      });
     } catch (err: any) {
       console.error("Failed to fetch vehicles:", err);
       set({

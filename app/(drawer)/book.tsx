@@ -6,9 +6,9 @@ import { useRoutePreview } from "@/queries/bookingQueries";
 import { useAppStore } from "@/store/useAppStore";
 import { Ionicons } from "@expo/vector-icons";
 import { DrawerActions } from "@react-navigation/native";
-import { useNavigation } from "expo-router";
-import React, { useEffect, useMemo, useRef, useState } from "react";
-import { Pressable, View } from "react-native";
+import { useFocusEffect, useNavigation } from "expo-router";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { AppState, Pressable, View } from "react-native";
 import { Region } from "react-native-maps";
 import { SafeAreaView } from "react-native-safe-area-context";
 
@@ -64,6 +64,17 @@ const Book = () => {
   // Price: computed and locked by the server on every relevant change.
   // Results land in the store (routeData / quote fields).
   useBookingQuote();
+
+  useFocusEffect(
+    useCallback(() => {
+      const {fetchVehicles} = useAppStore.getState();
+      void fetchVehicles();
+      const subscription = AppState.addEventListener("change", (state) => {
+        if (state === "active") void fetchVehicles();
+      });
+      return () => subscription.remove();
+    }, []),
+  );
 
   const routeCoordinates =
     pickUp && dropOff

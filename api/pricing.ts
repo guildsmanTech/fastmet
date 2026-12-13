@@ -90,6 +90,12 @@ export const getPricingErrorMessage = (err: unknown): string => {
   );
 };
 
+export const VEHICLE_UNAVAILABLE_CODE = "VEHICLE_UNAVAILABLE";
+
+export const isVehicleUnavailableError = (err: unknown): boolean =>
+  (err as {response?: {data?: {code?: string}}})?.response?.data?.code ===
+  VEHICLE_UNAVAILABLE_CODE;
+
 /** Business-rule failures (4xx) won't succeed on retry. */
 export const isClientPricingError = (err: unknown): boolean => {
   const status = (err as {response?: {status?: number}})?.response?.status;

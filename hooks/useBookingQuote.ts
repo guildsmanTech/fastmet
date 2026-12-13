@@ -3,6 +3,7 @@ import {
   fetchQuote,
   getPricingErrorMessage,
   isClientPricingError,
+  isVehicleUnavailableError,
   QuoteRequestBody,
   QuoteResponse,
 } from "@/api/pricing";
@@ -176,6 +177,8 @@ export function useBookingQuote() {
           message: getPricingErrorMessage(error),
           leaveBookingFlow: pathname.startsWith("/booking/"),
         });
+      } else if (isVehicleUnavailableError(error) && !pathname.startsWith("/booking/")) {
+        void useAppStore.getState().fetchVehicles();
       }
     } else {
       setQuoteLoading();

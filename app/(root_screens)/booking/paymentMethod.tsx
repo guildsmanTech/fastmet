@@ -3,6 +3,7 @@ import {
   UPGRADE_VEHICLE_TOO_SMALL_CODE,
 } from "@/api/cargoUpgrade";
 import {LAUNCH_PENDING_CODE, LAUNCH_STATUS_QUERY_KEY} from "@/api/launch";
+import {isVehicleUnavailableError, VEHICLE_UNAVAILABLE_CODE} from "@/api/pricing";
 import {PICKUP_AREA_CODE} from "@/api/serviceAreas";
 import AutoAcceptToggle from "@/components/AutoAcceptToggle";
 import DarkStatusBar from "@/components/DarkStatusBar";
@@ -59,6 +60,13 @@ import {TOAST_TOP_OFFSET} from "@/config/toastOffset";
 
 // How long Book Now waits for a reconnecting socket before calling it offline.
 const SOCKET_WAIT_MS = 5_000;
+
+function promptVehicleReselection() {
+  clearCachedQuotes();
+  Alert.alert("Vehicle unavailable", "Please choose another vehicle to continue.", [
+    {text: "Choose vehicle", onPress: () => router.dismissTo("/(drawer)/book")},
+  ]);
+}
 
 export default function PaymentMethod() {
   const insets = useSafeAreaInsets();
@@ -397,6 +405,11 @@ export default function PaymentMethod() {
       isSubmittingRef.current = false;
       lastBookingRefRef.current = null;
 
+      if (isVehicleUnavailableError(error)) {
+        promptVehicleReselection();
+        return;
+      }
+
       Toast.show({
         type: "error",
         text1: "Booking Failed",
@@ -641,6 +654,11 @@ export default function PaymentMethod() {
         return;
       }
 
+      if (data.code === VEHICLE_UNAVAILABLE_CODE) {
+        promptVehicleReselection();
+        return;
+      }
+
       // The price lock was rejected (expired / inputs changed / missing):
       // lock a fresh one and let the user review before booking again.
       if (
@@ -664,6 +682,10 @@ export default function PaymentMethod() {
             );
           })
           .catch((err) => {
+            if (isVehicleUnavailableError(err)) {
+              promptVehicleReselection();
+              return;
+            }
             Toast.show({
               type: "error",
               text1: "Couldn't refresh price",

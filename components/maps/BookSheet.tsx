@@ -304,7 +304,7 @@ const BookSheet = ({
 
               </View>
 
-              {vehicleLoading ? (
+              {vehicleLoading && vehicles.length === 0 ? (
                 <View className="px-2 py-2 w-full">
                   <ScrollView
                     horizontal
@@ -334,6 +334,10 @@ const BookSheet = ({
                     </Text>
                   </Pressable>
                 </View>
+              ) : vehicles.length === 0 ? (
+                <Text className="px-3 py-2 text-sm text-gray-600">
+                  No vehicles are available for booking right now.
+                </Text>
               ) : (
                 <>
                   <ScrollView
