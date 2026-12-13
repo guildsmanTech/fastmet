@@ -26,17 +26,46 @@ export async function sendVerifyEmailCode(email: string) {
   await api.post("/profile/verification/email/send", {email}, {timeout: SEND_OTP_TIMEOUT_MS});
 }
 
+export async function sendVerifyPhoneCode(phoneNumber: string) {
+  await api.post("/profile/verification/phone/send", {phoneNumber}, {timeout: SEND_OTP_TIMEOUT_MS});
+}
+
+export async function sendPhoneChangeEmailCode(phoneNumber: string) {
+  await api.post("/profile/verification/phone/change/email/send", {phoneNumber}, {timeout: SEND_OTP_TIMEOUT_MS});
+}
+
+export async function sendPhoneChangeSmsCode(phoneNumber: string, emailCode?: string) {
+  await api.post("/profile/verification/phone/change/sms/send", {phoneNumber, emailCode}, {timeout: SEND_OTP_TIMEOUT_MS});
+}
+
+export async function confirmPhoneChange(phoneNumber: string, otpCode: string) {
+  const {data} = await api.post<{phoneNumber: string; phoneVerified: boolean}>(
+    "/profile/verification/phone/change/verify",
+    {phoneNumber, otpCode},
+  );
+  return data;
+}
+
 export async function confirmClientEmail(email: string, otpCode: string) {
   const {data} = await api.post<{email: string}>("/profile/verification/email/verify", {email, otpCode});
   return data;
 }
 
+export type VerifiedClientPhone = {
+  phoneNumber: string;
+  phoneVerified: boolean;
+  preRegistered: boolean;
+  registrationStep: number;
+  fullName: string | null;
+  gender: "male" | "female" | null;
+};
+
 export async function attachClientPhone(verifyToken: string, method: "sms" | "text-in") {
-  const {data} = await api.post<{phoneNumber: string; phoneVerified: boolean; preRegistered: boolean}>(
+  const {data} = await api.post<VerifiedClientPhone>(
     "/profile/verification/phone/verify",
     {verifyToken, method},
   );
-  return {phoneNumber: data.phoneNumber, phoneVerified: data.phoneVerified, preRegistered: data.preRegistered};
+  return data;
 }
 
 export type TextInAttempt = {

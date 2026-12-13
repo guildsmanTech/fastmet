@@ -1,10 +1,12 @@
 import CustomKeyAvoidingView from "@/components/CustomKeyAvoid";
 import AddressInput from "@/components/inputs/AddressInput";
+import PhoneChangeModal from "@/components/modals/PhoneChangeModal";
 import {useAuthGuard} from "@/hooks/useAuthGuard";
 import api from "@/lib/axios";
 import {ProfileSchema} from "@/schemas/authSchema";
 import {useAppStore} from "@/store/useAppStore";
 import {NewUser, UserAddress} from "@/types/user";
+import {formatPHNumber} from "@/utils/helpers/format";
 import {openGallery} from "@/utils/helpers/imagePicker";
 import {UPLOAD_TIMEOUT_MS} from "@/utils/helpers/network";
 import {validateForm} from "@/utils/helpers/validateForm";
@@ -14,6 +16,7 @@ import {Image} from "expo-image";
 import {router, useFocusEffect} from "expo-router";
 import React, {useCallback, useEffect, useRef, useState} from "react";
 import {
+  Alert,
   findNodeHandle,
   Keyboard,
   Pressable,
@@ -33,6 +36,9 @@ type ProfileForm = Omit<NewUser, "email">;
 const EditProfile = () => {
   const {isAuthenticated} = useAuthGuard();
   const emailVerified = useAppStore((state) => state.emailVerified);
+  const phoneNumber = useAppStore((state) => state.phoneNumber);
+  const phoneVerified = useAppStore((state) => state.phoneVerified);
+  const [showPhoneChange, setShowPhoneChange] = useState(false);
 
   const inset = useSafeAreaInsets();
   const headerHeight = useHeaderHeight();
@@ -65,6 +71,23 @@ const EditProfile = () => {
   const email = useAppStore((state) => state.email);
 
   const input1Ref = useRef<TextInput>(null);
+
+  const openEmailVerification = () => {
+    router.push({pathname: "/(auth)/verify-contact", params: {kind: "email"}});
+  };
+
+  const openPhoneVerification = () => {
+    if (!phoneVerified) {
+      router.push({pathname: "/(auth)/verify-contact", params: {kind: "phone"}});
+    } else if (!emailVerified) {
+      Alert.alert("Verify your email first", "We'll use your verified email to confirm the mobile number change.", [
+        {text: "Cancel", style: "cancel"},
+        {text: "Verify email", onPress: openEmailVerification},
+      ]);
+    } else {
+      setShowPhoneChange(true);
+    }
+  };
 
   useEffect(() => {
     const initialData = {
@@ -349,10 +372,19 @@ const EditProfile = () => {
             )}
           </View>
 
-          {/* Email */}
           <Pressable
+            accessibilityRole="button"
             className="rounded-xl border border-gray-200 bg-gray-50 px-4 py-3"
-            onPress={() => router.push({pathname: "/(auth)/verify-contact", params: {kind: "email"}})}
+            onPress={openPhoneVerification}
+          >
+            <Text className="font-medium text-gray-800">{phoneVerified ? "Change mobile number" : "Verify mobile number"}</Text>
+            {!!phoneNumber && <Text className="text-sm text-gray-600">{formatPHNumber(phoneNumber)}</Text>}
+          </Pressable>
+
+          <Pressable
+            accessibilityRole="button"
+            className="rounded-xl border border-gray-200 bg-gray-50 px-4 py-3"
+            onPress={openEmailVerification}
           >
             <Text className="font-medium text-gray-800">{emailVerified ? "Change email" : "Verify email"}</Text>
             {!!email && <Text className="text-sm text-gray-600">{email}</Text>}
@@ -428,6 +460,7 @@ const EditProfile = () => {
           </Pressable>
         </View>
       )}
+      {showPhoneChange && <PhoneChangeModal onClose={() => setShowPhoneChange(false)} />}
     </SafeAreaView>
   );
 };

@@ -18,6 +18,45 @@ import { Alert, Pressable, Text, TextInput, View } from "react-native";
 import { Dropdown } from "react-native-element-dropdown";
 import { SafeAreaView } from "react-native-safe-area-context";
 
+function ContactVerificationRow({
+  icon,
+  label,
+  value,
+  verified,
+  onPress,
+}: {
+  icon: "phone-portrait-outline" | "mail-outline";
+  label: string;
+  value: string | null;
+  verified: boolean;
+  onPress?: () => void;
+}) {
+  return (
+    <Pressable
+      className="flex-row items-center gap-3 rounded-xl border border-gray-200 bg-gray-50 px-4 py-3 active:bg-gray-100"
+      accessibilityRole={onPress ? "button" : undefined}
+      accessibilityLabel={[label, value, verified ? "Verified" : "Verify"].filter(Boolean).join(", ")}
+      disabled={!onPress}
+      onPress={onPress}
+    >
+      <View className="h-9 w-9 items-center justify-center rounded-lg border border-gray-200 bg-white">
+        <Ionicons name={icon} size={18} color="#ED8718" />
+      </View>
+      <View className="flex-1 gap-0.5">
+        <Text className="text-sm font-semibold text-gray-800">{label}</Text>
+        {!!value && <Text className="text-sm text-gray-600">{value}</Text>}
+      </View>
+      <View className="flex-row items-center gap-1">
+        {verified && <Ionicons name="checkmark-circle-outline" size={16} color="#ED8718" />}
+        <Text className="text-xs font-semibold text-gray-700">
+          {verified ? "Verified" : "Verify"}
+        </Text>
+        {onPress && <Ionicons name="chevron-forward" size={15} color="#ED8718" />}
+      </View>
+    </Pressable>
+  );
+}
+
 export default function ProfileRegistration() {
   const [form, setForm] = useState<Omit<NewUser, "email">>({
     fullName: "",
@@ -197,25 +236,26 @@ export default function ProfileRegistration() {
           </View>
 
           <View className="gap-3">
-            <Pressable
-              className="rounded-xl border border-gray-200 bg-gray-50 px-4 py-3"
-              disabled={phoneVerified}
-              onPress={() => router.push({pathname: "/(auth)/verify-contact", params: {kind: "phone"}})}
-            >
-              <Text className="font-medium text-gray-800">
-                {phoneVerified ? "Mobile number verified" : "Verify mobile number"}
-              </Text>
-              {!!phoneNumber && <Text className="text-sm text-gray-600">{phoneNumber}</Text>}
-            </Pressable>
-            <Pressable
-              className="rounded-xl border border-gray-200 bg-gray-50 px-4 py-3"
-              onPress={() => router.push({pathname: "/(auth)/verify-contact", params: {kind: phoneVerified ? "email" : "phone"}})}
-            >
-              <Text className="font-medium text-gray-800">
-                {emailVerified ? "Email verified" : "Verify email"}
-              </Text>
-              {!!email && <Text className="text-sm text-gray-600">{email}</Text>}
-            </Pressable>
+            <ContactVerificationRow
+              icon="phone-portrait-outline"
+              label="Mobile number"
+              value={phoneNumber}
+              verified={phoneVerified}
+              onPress={phoneVerified ? undefined : () => router.push({
+                pathname: "/(auth)/verify-contact",
+                params: {kind: "phone"},
+              })}
+            />
+            <ContactVerificationRow
+              icon="mail-outline"
+              label="Email address"
+              value={email}
+              verified={emailVerified}
+              onPress={emailVerified ? undefined : () => router.push({
+                pathname: "/(auth)/verify-contact",
+                params: {kind: phoneVerified ? "email" : "phone"},
+              })}
+            />
           </View>
 
           <AddressInput

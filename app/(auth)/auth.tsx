@@ -1,5 +1,5 @@
 import {sendLoginEmailCode} from "@/api/clientVerification";
-import {verificationError} from "@/utils/helpers/contactVerification";
+import {verificationError, verificationErrorCode} from "@/utils/helpers/contactVerification";
 import CustomKeyAvoidingView from "@/components/CustomKeyAvoid";
 import LogoWithText from "@/components/LogoWithText";
 import { useAppStore } from "@/store/useAppStore";
@@ -23,7 +23,6 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { RESEND_KEY, RESEND_TIMEOUT_SECONDS } from "./otp";
 
 const Auth = () => {
-  const [checked, setChecked] = useState(false);
   const [phoneNumber, setPhoneNumber] = useState("");
   const [email, setEmail] = useState("");
   const [byEmail, setByEmail] = useState(false);
@@ -66,7 +65,16 @@ const Auth = () => {
       }
     } catch (error: any) {
       if (byEmail) {
-        if (!routeAuthGuardError(error, {deviceId})) {
+        if (verificationErrorCode(error) === "EMAIL_NOT_VERIFIED") {
+          Alert.alert(
+            "Verify your email",
+            verificationError(error, "Sign in by phone to verify this email."),
+            [
+              {text: "Cancel", style: "cancel"},
+              {text: "Use mobile number", onPress: () => setByEmail(false)},
+            ],
+          );
+        } else if (!routeAuthGuardError(error, {deviceId})) {
           Alert.alert("Couldn't send code", verificationError(error, "Please try again."));
         }
         return;
@@ -110,17 +118,27 @@ const Auth = () => {
                 onPress={() => setByEmail(false)}
                 accessibilityRole="tab"
                 accessibilityState={{selected: !byEmail}}
-                className={`flex-1 items-center rounded-lg border p-3 ${byEmail ? "border-gray-200" : "border-darkPrimary bg-orange-50"}`}
+                className={`flex-1 flex-row items-center justify-center gap-2 rounded-lg border p-3 ${byEmail ? "border-gray-200" : "border-darkPrimary bg-orange-50"}`}
               >
-                <Text className="font-semibold text-gray-800">Mobile number</Text>
+                <Ionicons
+                  name="phone-portrait-outline"
+                  size={16}
+                  color={byEmail ? "#6B7280" : "#9A3412"}
+                />
+                <Text className="shrink font-semibold text-gray-800">Mobile number</Text>
               </Pressable>
               <Pressable
                 onPress={() => setByEmail(true)}
                 accessibilityRole="tab"
                 accessibilityState={{selected: byEmail}}
-                className={`flex-1 items-center rounded-lg border p-3 ${byEmail ? "border-darkPrimary bg-orange-50" : "border-gray-200"}`}
+                className={`flex-1 flex-row items-center justify-center gap-2 rounded-lg border p-3 ${byEmail ? "border-darkPrimary bg-orange-50" : "border-gray-200"}`}
               >
-                <Text className="font-semibold text-gray-800">Email</Text>
+                <Ionicons
+                  name="mail-outline"
+                  size={16}
+                  color={byEmail ? "#9A3412" : "#6B7280"}
+                />
+                <Text className="shrink font-semibold text-gray-800">Email</Text>
               </Pressable>
             </View>
             {byEmail ? (
@@ -151,35 +169,27 @@ const Auth = () => {
               </View>
             )}
 
-            {/* Terms Checkbox */}
-            <View className="flex-row justify-center gap-2 mt-4">
-              <Ionicons
-                name={checked ? "checkbox" : "square-outline"}
-                size={22}
-                color={checked ? "#FF8A00" : "gray"}
-                onPress={() => setChecked(!checked)}
-              />
-              <Text className=" text-gray-600 text-sm text-center max-w-[80%]">
-                I agree to FastMet{" "}
-                <Link href="/(public_screens)/terms&conditions">
-                  <Text className="font-semibold text-lightPrimary">
-                    Terms & Conditions
-                  </Text>{" "}
-                </Link>
-                and{" "}
-                <Link href="/(public_screens)/privacyPolicy">
-                  <Text className="font-semibold text-lightPrimary">
-                    Privacy Policy
-                  </Text>
-                </Link>
-              </Text>
-            </View>
+            <Text className="mt-4 text-sm text-center text-gray-600">
+              By signing in, you agree to FastMet&apos;s{" "}
+              <Link href="/(public_screens)/terms&conditions">
+                <Text className="font-semibold text-lightPrimary">
+                  Terms &amp; Conditions
+                </Text>
+              </Link>{" "}
+              and{" "}
+              <Link href="/(public_screens)/privacyPolicy">
+                <Text className="font-semibold text-lightPrimary">
+                  Privacy Policy
+                </Text>
+              </Link>
+              .
+            </Text>
 
             {/* Button */}
             <Pressable
-              disabled={!checked || !valid || loading}
+              disabled={!valid || loading}
               className={`mt-4 py-4 rounded-lg bg-lightPrimary items-center justify-center active:bg-darkPrimary ${
-                checked && valid ? "" : "opacity-70"
+                valid ? "" : "opacity-70"
               }`}
               style={{ height: Platform.OS === "ios" ? 50 : 46 }}
               onPress={handleSignIn}
@@ -190,12 +200,12 @@ const Auth = () => {
             </Pressable>
             {!byEmail && (
               <Pressable
-                disabled={!checked || !valid || loading}
+                disabled={!valid || loading}
                 onPress={() => router.push({
                   pathname: "/(auth)/text-in",
                   params: {phoneNumber: `63${phoneNumber}`},
                 })}
-                className={`items-center py-2 ${checked && valid ? "" : "opacity-40"}`}
+                className={`items-center py-2 ${valid ? "" : "opacity-40"}`}
               >
                 <Text className="font-semibold text-darkPrimary">Text a code to FastMet</Text>
               </Pressable>

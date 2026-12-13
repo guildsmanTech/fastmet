@@ -166,10 +166,8 @@ export default Sentry.wrap(function RootLayout() {
 
   return (
     <GestureHandlerRootView style={{flex: 1}}>
-      {/* Tracks the keyboard inside Modals too (RN's own keyboard events
-          don't reach an Android Modal's window). Translucent bars keep the
-          app edge-to-edge, as safe-area insets already handle the bars. */}
-      <KeyboardProvider statusBarTranslucent navigationBarTranslucent>
+      {/* Tracks keyboard events in Android modals and detects edge-to-edge automatically. */}
+      <KeyboardProvider>
         <SafeAreaProvider>
           <QueryClientProvider client={queryClient}>
             <BookingSettingsBootstrap />

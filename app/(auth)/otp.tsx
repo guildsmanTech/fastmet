@@ -26,9 +26,15 @@ import {
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import Toast from "react-native-toast-message";
-import {attachClientPhone, confirmClientEmail, loginWithOtpProof, sendLoginEmailCode, sendVerifyEmailCode, verifyLoginEmailCode} from "@/api/clientVerification";
+import {attachClientPhone, confirmClientEmail, loginWithOtpProof, sendLoginEmailCode, sendVerifyEmailCode, sendVerifyPhoneCode, verifyLoginEmailCode} from "@/api/clientVerification";
 import {completeClientSignIn, LoginResponse} from "@/utils/helpers/clientSignIn";
-import {finishContactVerification, verificationError} from "@/utils/helpers/contactVerification";
+import {
+  finishContactVerification,
+  finishPhoneVerification,
+  offerExistingPhoneSignIn,
+  verificationError,
+  verificationErrorCode,
+} from "@/utils/helpers/contactVerification";
 import {TOAST_TOP_OFFSET} from "@/config/toastOffset";
 
 // Matches the code's 5-minute validity: "Resend" opens when the code expires.
@@ -114,6 +120,8 @@ export default function OTPScreen() {
         await sendLoginEmailCode(destination, deviceId);
       } else if (method === "verify-email") {
         await sendVerifyEmailCode(destination);
+      } else if (method === "verify-phone") {
+        await sendVerifyPhoneCode(destination);
       } else {
         await axios.post(
           `${process.env.EXPO_PUBLIC_BASE_URL}/api/auth/send-otp-client`,
@@ -141,6 +149,7 @@ export default function OTPScreen() {
         topOffset: TOAST_TOP_OFFSET,
       });
     } catch (error: any) {
+      if (method === "verify-phone" && offerExistingPhoneSignIn(error)) return;
       if (method !== "sms") {
         setError(verificationError(error, "Couldn't resend the code."));
         return;
@@ -214,10 +223,9 @@ export default function OTPScreen() {
 
       if (method === "verify-phone") {
         const verified = await attachClientPhone(verifyToken, "sms");
-        useAppStore.getState().setAuthData(verified);
         pendingVerifyToken.current = null;
         await SecureStore.deleteItemAsync(resendKey);
-        finishContactVerification(params.next);
+        finishPhoneVerification(verified, params.next);
         return;
       }
 
@@ -236,6 +244,20 @@ export default function OTPScreen() {
       }
     } catch (error: any) {
       const statusCode: number | undefined = error.response?.status;
+
+      if (method === "verify-phone" && offerExistingPhoneSignIn(error)) {
+        pendingVerifyToken.current = null;
+        return;
+      }
+      if (method === "email" && verificationErrorCode(error) === "EMAIL_NOT_VERIFIED") {
+        pendingVerifyToken.current = null;
+        Alert.alert(
+          "Verify your email",
+          verificationError(error, "Sign in by phone to verify this email."),
+          [{text: "Use mobile number", onPress: () => router.replace("/(auth)/auth")}],
+        );
+        return;
+      }
 
       if (
         routeAuthGuardError(error, {

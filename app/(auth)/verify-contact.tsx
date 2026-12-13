@@ -1,11 +1,8 @@
-import {sendVerifyEmailCode} from "@/api/clientVerification";
+import {sendVerifyEmailCode, sendVerifyPhoneCode} from "@/api/clientVerification";
 import CustomKeyAvoidingView from "@/components/CustomKeyAvoid";
 import {useAppStore} from "@/store/useAppStore";
-import {verificationError} from "@/utils/helpers/contactVerification";
-import {getDeviceId} from "@/utils/helpers/deviceId";
-import {SEND_OTP_TIMEOUT_MS} from "@/utils/helpers/network";
+import {offerExistingPhoneSignIn, verificationError} from "@/utils/helpers/contactVerification";
 import {Ionicons} from "@expo/vector-icons";
-import axios from "axios";
 import {router, useLocalSearchParams} from "expo-router";
 import * as SecureStore from "expo-secure-store";
 import {useState} from "react";
@@ -16,7 +13,10 @@ import {RESEND_KEY, RESEND_TIMEOUT_SECONDS} from "./otp";
 export default function VerifyContact() {
   const params = useLocalSearchParams<{kind?: "phone" | "email"; next?: "face"}>();
   const byEmail = params.kind === "email";
-  const [value, setValue] = useState(() => byEmail ? useAppStore.getState().email ?? "" : "");
+  const emailVerified = useAppStore((state) => state.emailVerified);
+  const changingEmail = byEmail && emailVerified;
+  const contactLabel = changingEmail ? "New email address" : byEmail ? "Email address" : "Mobile number";
+  const [value, setValue] = useState(() => byEmail && !changingEmail ? useAppStore.getState().email ?? "" : "");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const destination = byEmail ? value.trim().toLowerCase() : "63" + value;
@@ -35,11 +35,7 @@ export default function VerifyContact() {
       if (byEmail) {
         await sendVerifyEmailCode(destination);
       } else {
-        await axios.post(
-          process.env.EXPO_PUBLIC_BASE_URL + "/api/auth/send-otp-client",
-          {phoneNumber: destination, deviceId: await getDeviceId()},
-          {timeout: SEND_OTP_TIMEOUT_MS},
-        );
+        await sendVerifyPhoneCode(destination);
       }
       await SecureStore.setItemAsync(
         RESEND_KEY + "_" + method,
@@ -47,6 +43,7 @@ export default function VerifyContact() {
       );
       router.replace({pathname: "/(auth)/otp", params: {method, destination, next: params.next}});
     } catch (err) {
+      if (!byEmail && offerExistingPhoneSignIn(err)) return;
       setError(verificationError(err, "Couldn't send the code. Please try again."));
     } finally {
       setLoading(false);
@@ -65,8 +62,13 @@ export default function VerifyContact() {
       <CustomKeyAvoidingView>
         <View className="flex-1 justify-center gap-4 px-6">
           <Text className="text-3xl font-bold text-gray-900">
-            {byEmail ? "Verify your email" : "Verify your mobile number"}
+            {changingEmail ? "Change your email" : byEmail ? "Verify your email" : "Verify your mobile number"}
           </Text>
+          {!byEmail && (
+            <Text className="text-sm text-gray-700">
+              If you pre-registered, enter the mobile number you used to pre-register.
+            </Text>
+          )}
           <View className="flex-row items-center rounded-lg border border-gray-200 bg-gray-100 px-3">
             {!byEmail && <Text className="mr-2 text-gray-700">+63</Text>}
             <TextInput
@@ -78,8 +80,8 @@ export default function VerifyContact() {
               autoCapitalize="none"
               keyboardType={byEmail ? "email-address" : "phone-pad"}
               autoComplete={byEmail ? "email" : "tel-national"}
-              accessibilityLabel={byEmail ? "Email address" : "Mobile number"}
-              placeholder={byEmail ? "Email address" : "Mobile number"}
+              accessibilityLabel={contactLabel}
+              placeholder={contactLabel}
               placeholderTextColor="#9CA3AF"
               className="flex-1 py-4 text-gray-800"
             />
