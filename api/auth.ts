@@ -9,6 +9,8 @@ export type AuthMetaResponse = {
   phoneVerified: boolean;
   email: string | null;
   emailVerified: boolean;
+  /** Email sign-ups: the number they typed and will verify by text-in. */
+  pendingPhoneNumber?: string | null;
   // Admins can change these (support request). Missing on older servers.
   fullName?: string | null;
   gender?: "male" | "female" | null;

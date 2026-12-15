@@ -1,9 +1,13 @@
-import {sendOTPAccountDeletion, verifyEmailDeletion} from "@/api/accountDeletion";
+import {
+  pollDeletionTextIn,
+  sendDeletionEmailCode,
+  startDeletionTextIn,
+  verifyEmailDeletion,
+} from "@/api/accountDeletion";
+import TextInPanel from "@/components/TextInPanel";
 import {Countdown} from "@/components/Timers";
-import {formatPHNumber} from "@/utils/helpers/format";
-import {REQUEST_TIMEOUT_MS} from "@/utils/helpers/network";
+import {useTextIn} from "@/hooks/useTextIn";
 import {Ionicons} from "@expo/vector-icons";
-import axios from "axios";
 import {useEffect, useRef, useState} from "react";
 import {
   ActivityIndicator,
@@ -11,6 +15,7 @@ import {
   Modal,
   Platform,
   Pressable,
+  ScrollView,
   Text,
   TextInput,
   View,
@@ -23,20 +28,92 @@ type Props = {
   isOpen: boolean;
   setIsOpen: (open: boolean) => void;
   phoneNumber: string;
+  /** A verified number confirms by text-in; otherwise the verified email gets a code. */
+  phoneVerified: boolean;
   email?: string | null;
   onVerifySuccess: (verifyToken: string) => void;
   loading?: boolean; // true while parent is submitting the final delete request
 };
 
+/** Text from the verified number; the modal starts the code when it opens. */
+function DeletionTextIn({
+  isOpen,
+  phoneNumber,
+  onVerifySuccess,
+  loading,
+  onClose,
+}: {
+  isOpen: boolean;
+  phoneNumber: string;
+  onVerifySuccess: (verifyToken: string) => void;
+  loading: boolean;
+  onClose: () => void;
+}) {
+  const textIn = useTextIn({
+    create: startDeletionTextIn,
+    poll: pollDeletionTextIn,
+    onVerified: async (verifyToken) => {
+      if (verifyToken) onVerifySuccess(verifyToken);
+    },
+  });
+  const {start, reset} = textIn;
+
+  useEffect(() => {
+    if (isOpen) void start();
+    else reset();
+  }, [isOpen, start, reset]);
+
+  return (
+    <View className="w-full max-w-md bg-white rounded-2xl" style={{maxHeight: "90%"}}>
+      <ScrollView contentContainerStyle={{padding: 24, gap: 16}}>
+        <Text className="text-xl font-bold text-center text-gray-800">
+          Verify to Delete Account
+        </Text>
+        <Text className="text-sm leading-5 text-center text-gray-600">
+          Text the code below to FastMet from your mobile number to confirm.
+        </Text>
+        {textIn.attempt ? (
+          <TextInPanel
+            key={textIn.attempt.attemptId}
+            attempt={textIn.attempt}
+            phoneNumber={phoneNumber}
+            status={textIn.status}
+            notice={textIn.notice}
+            wrongSender={textIn.hints?.wrongSender}
+            wrongWord={textIn.hints?.wrongWord}
+            onNewCode={start}
+          />
+        ) : textIn.starting ? (
+          <ActivityIndicator color="#DC2626" />
+        ) : (
+          <>
+            {!!textIn.notice && (
+              <Text className="text-xs text-center text-red-500">{textIn.notice}</Text>
+            )}
+            <Pressable onPress={start} className="items-center py-3.5 rounded-lg bg-red-600 active:bg-red-700">
+              <Text className="text-base font-bold text-white">Try again</Text>
+            </Pressable>
+          </>
+        )}
+        {loading && <ActivityIndicator color="#DC2626" />}
+        <Pressable disabled={loading} onPress={onClose} className="items-center py-3">
+          <Text className="text-base font-semibold text-gray-600">Cancel</Text>
+        </Pressable>
+      </ScrollView>
+    </View>
+  );
+}
+
 export default function DeleteAccountOtpModal({
   isOpen,
   setIsOpen,
   phoneNumber,
+  phoneVerified,
   email,
   onVerifySuccess,
   loading = false,
 }: Props) {
-  const byEmail = !phoneNumber && !!email;
+  const byText = phoneVerified;
   const [otp, setOtp] = useState(["", "", "", "", "", ""]);
   const [error, setError] = useState("");
   const [isVerifying, setIsVerifying] = useState(false);
@@ -50,7 +127,7 @@ export default function DeleteAccountOtpModal({
   const inputRefs = useRef<(TextInput | null)[]>([]);
 
   useEffect(() => {
-    if (isOpen) {
+    if (isOpen && !byText) {
       setOtp(["", "", "", "", "", ""]);
       setError("");
       setIsLocked(false);
@@ -60,7 +137,7 @@ export default function DeleteAccountOtpModal({
       setResendTimerKey((k) => k + 1);
       setTimeout(() => inputRefs.current[0]?.focus(), 100);
     }
-  }, [isOpen]);
+  }, [isOpen, byText]);
 
   const clearInputs = () => {
     setOtp(["", "", "", "", "", ""]);
@@ -109,7 +186,7 @@ export default function DeleteAccountOtpModal({
     setIsResending(true);
     setError("");
     try {
-      await sendOTPAccountDeletion(byEmail);
+      await sendDeletionEmailCode();
       clearInputs();
       setIsLocked(false);
       setOtpExpired(false);
@@ -135,14 +212,7 @@ export default function DeleteAccountOtpModal({
     setError("");
 
     try {
-      const verifyToken = byEmail
-        ? await verifyEmailDeletion(otpCode)
-        : (await axios.post<{success: boolean; verifyToken: string}>(
-            `${process.env.EXPO_PUBLIC_BASE_URL}/api/auth/verify-otp`,
-            {phoneNumber, otpCode},
-            {timeout: REQUEST_TIMEOUT_MS},
-          )).data.verifyToken;
-      onVerifySuccess(verifyToken);
+      onVerifySuccess(await verifyEmailDeletion(otpCode));
     } catch (err: any) {
       const statusCode: number | undefined = err.response?.status;
       const msg: string | undefined = err.response?.data?.message ?? err.response?.data?.error;
@@ -185,6 +255,15 @@ export default function DeleteAccountOtpModal({
         behavior={Platform.OS === "ios" ? "padding" : undefined}
       >
         <View className="flex-1 justify-center items-center px-5 bg-black/50">
+          {byText ? (
+            <DeletionTextIn
+              isOpen={isOpen}
+              phoneNumber={phoneNumber}
+              onVerifySuccess={onVerifySuccess}
+              loading={loading}
+              onClose={handleClose}
+            />
+          ) : (
           <View className="gap-4 p-6 w-full max-w-md bg-white rounded-2xl">
             <Text className="text-xl font-bold text-center text-gray-800">
               Verify to Delete Account
@@ -193,7 +272,7 @@ export default function DeleteAccountOtpModal({
             <Text className="text-sm leading-5 text-center text-gray-600">
               Enter the 6-digit code sent to{" "}
               <Text className="font-semibold text-gray-800">
-                {byEmail ? email : formatPHNumber(phoneNumber)}
+                {email}
               </Text>
             </Text>
 
@@ -313,6 +392,7 @@ export default function DeleteAccountOtpModal({
               </Text>
             </Pressable>
           </View>
+          )}
         </View>
       </KeyboardAvoidingView>
     </Modal>

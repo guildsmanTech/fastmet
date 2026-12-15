@@ -1,13 +1,15 @@
 import {
   confirmPhoneChange,
+  pollPhoneChangeTextIn,
   sendPhoneChangeEmailCode,
-  sendPhoneChangeSmsCode,
+  startPhoneChangeTextIn,
 } from "@/api/clientVerification";
+import TextInPanel from "@/components/TextInPanel";
 import {Countdown} from "@/components/Timers";
 import {TOAST_TOP_OFFSET} from "@/config/toastOffset";
+import {useTextIn} from "@/hooks/useTextIn";
 import {useAppStore} from "@/store/useAppStore";
 import {verificationError, verificationErrorCode} from "@/utils/helpers/contactVerification";
-import {formatPHNumber} from "@/utils/helpers/format";
 import {Ionicons} from "@expo/vector-icons";
 import {useRef, useState} from "react";
 import {
@@ -26,19 +28,52 @@ import Toast from "react-native-toast-message";
 
 const RESEND_SECONDS = 60;
 
+/**
+ * Settings → Change mobile number: a code to the verified email approves
+ * the change, then the user texts a code to FastMet from the new number.
+ */
 export default function PhoneChangeModal({onClose}: {onClose: () => void}) {
   const email = useAppStore((state) => state.email);
   const currentPhone = useAppStore((state) => state.phoneNumber);
-  const [step, setStep] = useState<"number" | "email" | "sms">("number");
+  const [step, setStep] = useState<"number" | "email" | "text-in">("number");
   const [number, setNumber] = useState("");
   const [emailCode, setEmailCode] = useState("");
-  const [smsCode, setSmsCode] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [canResend, setCanResend] = useState(false);
   const [resendKey, setResendKey] = useState(0);
   const waiting = useRef(false);
   const phone = `63${number}`;
+
+  const backToNumber = (message = "") => {
+    setStep("number");
+    setError(message);
+  };
+
+  const textIn = useTextIn({
+    // A new code within ten minutes of the email approval needs no email code.
+    create: () => startPhoneChangeTextIn(phone),
+    poll: pollPhoneChangeTextIn,
+    onVerified: async (verifyToken) => {
+      if (!verifyToken) return;
+      const accountId = useAppStore.getState().id;
+      const updated = await confirmPhoneChange(phone, verifyToken);
+      const store = useAppStore.getState();
+      if (store.id === accountId) {
+        store.setAuthData({phoneNumber: updated.phoneNumber, phoneVerified: updated.phoneVerified});
+        onClose();
+        Toast.show({type: "success", text1: "Mobile number updated", topOffset: TOAST_TOP_OFFSET});
+      }
+    },
+    onError: (err) => {
+      const code = verificationErrorCode(err);
+      if (code === "PHONE_CHANGE_EXPIRED" || code === "PHONE_IN_USE" || code === "NEW_DEVICE_COOLDOWN") {
+        backToNumber(verificationError(err, "Start the change again."));
+        return true;
+      }
+      return false;
+    },
+  });
 
   const run = async (action: () => Promise<void>) => {
     if (waiting.current) return;
@@ -59,41 +94,23 @@ export default function PhoneChangeModal({onClose}: {onClose: () => void}) {
     }
   };
 
-  const resetCountdown = () => {
-    setCanResend(false);
-    setResendKey((previous) => previous + 1);
-  };
-
   const sendEmail = async () => {
     await sendPhoneChangeEmailCode(phone);
     setEmailCode("");
-    resetCountdown();
+    setCanResend(false);
+    setResendKey((previous) => previous + 1);
     setStep("email");
   };
 
-  const sendSms = async () => {
-    await sendPhoneChangeSmsCode(phone, step === "email" ? emailCode : undefined);
+  /** The server checks the email code when the first text-in code is made. */
+  const approve = async () => {
+    const attempt = await startPhoneChangeTextIn(phone, emailCode);
     setEmailCode("");
-    setSmsCode("");
-    resetCountdown();
-    setStep("sms");
+    setStep("text-in");
+    textIn.adopt(attempt);
   };
 
-  const complete = async () => {
-    const accountId = useAppStore.getState().id;
-    const updated = await confirmPhoneChange(phone, smsCode);
-    const store = useAppStore.getState();
-    if (store.id === accountId) {
-      store.setAuthData({phoneNumber: updated.phoneNumber, phoneVerified: updated.phoneVerified});
-      onClose();
-      Toast.show({type: "success", text1: "Mobile number updated", topOffset: TOAST_TOP_OFFSET});
-    }
-  };
-
-  const codeStep = step !== "number";
-  const code = step === "email" ? emailCode : smsCode;
-  const submit = step === "number" ? sendEmail : step === "email" ? sendSms : complete;
-  const valid = codeStep ? /^\d{6}$/.test(code) : /^9\d{9}$/.test(number) && phone !== currentPhone;
+  const valid = step === "email" ? /^\d{6}$/.test(emailCode) : /^9\d{9}$/.test(number) && phone !== currentPhone;
   const close = () => {
     if (!waiting.current) onClose();
   };
@@ -108,80 +125,107 @@ export default function PhoneChangeModal({onClose}: {onClose: () => void}) {
           <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{flexGrow: 1, justifyContent: "center"}}>
             <View className="gap-4 px-6 py-6">
               <Text accessibilityRole="header" className="text-2xl font-bold text-gray-900">
-                {step === "number" ? "Change mobile number" : step === "email" ? "Confirm your email" : "Verify your new mobile number"}
+                {step === "number" ? "Change mobile number" : step === "email" ? "Confirm your email" : "Text from your new number"}
               </Text>
               <Text className="text-sm leading-5 text-gray-700">
                 {step === "number" ? "Enter your new number. We'll send a confirmation code to your verified email first." :
                   step === "email" ? `Enter the 6-digit code sent to ${email} to approve this change.` :
-                    `Enter the 6-digit SMS code sent to ${formatPHNumber(phone)}.`}
+                    "Text the code below to FastMet from your new number. Your number changes when we receive it."}
               </Text>
 
-              <View className="flex-row items-center rounded-xl border border-gray-200 bg-gray-100 px-4">
-                {!codeStep && <Text className="mr-2 font-semibold text-gray-700">+63</Text>}
-                <TextInput
-                  key={step}
-                  accessibilityLabel={codeStep ? "Verification code" : "New mobile number"}
-                  autoComplete={codeStep ? "one-time-code" : "tel-national"}
-                  editable={!busy}
-                  keyboardType={codeStep ? "number-pad" : "phone-pad"}
-                  placeholder={codeStep ? "6-digit code" : "New mobile number"}
-                  placeholderTextColor="#6B7280"
-                  value={codeStep ? code : number}
-                  onChangeText={(text) => {
-                    const digits = text.replace(/\D/g, "");
-                    setError("");
-                    if (step === "number") setNumber(digits.replace(/^(?:63|0)/, "").slice(0, 10));
-                    else if (step === "email") setEmailCode(digits.slice(0, 6));
-                    else setSmsCode(digits.slice(0, 6));
-                  }}
-                  className="flex-1 py-4 text-base text-gray-900"
-                />
-              </View>
-              {step === "number" && phone === currentPhone && (
-                <Text className="text-sm text-gray-600">Enter a number different from your current one.</Text>
+              {step === "text-in" ? (
+                textIn.attempt ? (
+                  <TextInPanel
+                    key={textIn.attempt.attemptId}
+                    attempt={textIn.attempt}
+                    phoneNumber={phone}
+                    status={textIn.status}
+                    notice={textIn.notice}
+                    wrongSender={textIn.hints?.wrongSender}
+                    wrongWord={textIn.hints?.wrongWord}
+                    onNewCode={textIn.start}
+                  />
+                ) : textIn.starting ? (
+                  <ActivityIndicator color="#FF8A00" />
+                ) : (
+                  <>
+                    {!!textIn.notice && <Text accessibilityLiveRegion="polite" className="text-sm text-red-700">{textIn.notice}</Text>}
+                    <Pressable onPress={textIn.start} accessibilityRole="button" className="items-center rounded-lg bg-lightPrimary py-4 active:bg-darkPrimary">
+                      <Text className="font-bold text-white">Try again</Text>
+                    </Pressable>
+                  </>
+                )
+              ) : (
+                <>
+                  <View className="flex-row items-center rounded-xl border border-gray-200 bg-gray-100 px-4">
+                    {step === "number" && <Text className="mr-2 font-semibold text-gray-700">+63</Text>}
+                    <TextInput
+                      key={step}
+                      accessibilityLabel={step === "email" ? "Email code" : "New mobile number"}
+                      autoComplete={step === "email" ? "one-time-code" : "tel-national"}
+                      editable={!busy}
+                      keyboardType={step === "email" ? "number-pad" : "phone-pad"}
+                      placeholder={step === "email" ? "6-digit code" : "New mobile number"}
+                      placeholderTextColor="#6B7280"
+                      value={step === "email" ? emailCode : number}
+                      onChangeText={(text) => {
+                        const digits = text.replace(/\D/g, "");
+                        setError("");
+                        if (step === "number") setNumber(digits.replace(/^(?:63|0)/, "").slice(0, 10));
+                        else setEmailCode(digits.slice(0, 6));
+                      }}
+                      className="flex-1 py-4 text-base text-gray-900"
+                    />
+                  </View>
+                  {step === "number" && phone === currentPhone && (
+                    <Text className="text-sm text-gray-600">Enter a number different from your current one.</Text>
+                  )}
+                  {!!error && <Text accessibilityLiveRegion="polite" className="text-sm text-red-700">{error}</Text>}
+                  <Pressable
+                    onPress={() => void run(step === "number" ? sendEmail : approve)}
+                    disabled={!valid || busy}
+                    accessibilityRole="button"
+                    className={`items-center rounded-lg bg-lightPrimary py-4 ${valid && !busy ? "active:bg-darkPrimary" : "opacity-50"}`}
+                  >
+                    {busy ? <ActivityIndicator color="#FFFFFF" /> : (
+                      <Text className="font-bold text-white">
+                        {step === "number" ? "Send email code" : "Continue"}
+                      </Text>
+                    )}
+                  </Pressable>
+                </>
               )}
-              {!!error && <Text accessibilityLiveRegion="polite" className="text-sm text-red-700">{error}</Text>}
-              <Pressable
-                onPress={() => void run(submit)}
-                disabled={!valid || busy}
-                accessibilityRole="button"
-                className={`items-center rounded-lg bg-lightPrimary py-4 ${valid && !busy ? "active:bg-darkPrimary" : "opacity-50"}`}
-              >
-                {busy ? <ActivityIndicator color="#FFFFFF" /> : (
-                  <Text className="font-bold text-white">
-                    {step === "number" ? "Send email code" : step === "email" ? "Send SMS code" : "Verify and change number"}
-                  </Text>
-                )}
-              </Pressable>
 
-              {codeStep && (
+              {step !== "number" && (
                 <View className="items-center gap-2">
-                  {canResend ? (
+                  {step === "email" && (canResend ? (
                     <Pressable
-                      onPress={() => void run(step === "email" ? sendEmail : sendSms)}
+                      onPress={() => void run(sendEmail)}
                       disabled={busy}
                       accessibilityRole="button"
                       className="px-4 py-2"
                     >
-                      <Text className="font-semibold text-darkPrimary">Resend {step === "email" ? "email" : "SMS"} code</Text>
+                      <Text className="font-semibold text-darkPrimary">Resend email code</Text>
                     </Pressable>
                   ) : (
                     <View className="flex-row items-center gap-1.5">
                       <Text className="text-sm text-gray-600">Resend available in</Text>
                       <Countdown key={resendKey} seconds={RESEND_SECONDS} onExpire={() => setCanResend(true)} className="text-sm text-gray-600" />
                     </View>
+                  ))}
+                  {textIn.status !== "verified" && (
+                    <Pressable
+                      onPress={() => {
+                        textIn.reset();
+                        backToNumber();
+                      }}
+                      disabled={busy}
+                      accessibilityRole="button"
+                      className="px-4 py-2"
+                    >
+                      <Text className="text-sm text-gray-600">Use a different number</Text>
+                    </Pressable>
                   )}
-                  <Pressable
-                    onPress={() => {
-                      setError("");
-                      setStep("number");
-                    }}
-                    disabled={busy}
-                    accessibilityRole="button"
-                    className="px-4 py-2"
-                  >
-                    <Text className="text-sm text-gray-600">Use a different number</Text>
-                  </Pressable>
                 </View>
               )}
             </View>

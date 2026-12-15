@@ -1,3 +1,4 @@
+import type {TextInAttempt, TextInStatus} from "@/api/clientVerification";
 import api from "@/lib/axios";
 
 export type DeletionEligibility = {
@@ -44,8 +45,20 @@ export const cancelAccountDeletion = async (): Promise<{
   return res.data;
 };
 
-export const sendOTPAccountDeletion = async (byEmail = false) => {
-  await api.post(byEmail ? "/profile/deletion/email/send" : "/profile/send-otp-deletion", {});
+/** Accounts with a verified number prove it by texting from it. */
+export const startDeletionTextIn = async (): Promise<TextInAttempt> => {
+  const {data} = await api.post<TextInAttempt>("/profile/deletion/text-in", {});
+  return data;
+};
+
+export const pollDeletionTextIn = async (attemptId: string): Promise<TextInStatus> => {
+  const {data} = await api.get<TextInStatus>(`/profile/deletion/text-in/${attemptId}`);
+  return data;
+};
+
+/** Accounts without a verified number get a code at their verified email. */
+export const sendDeletionEmailCode = async () => {
+  await api.post("/profile/deletion/email/send", {});
 };
 
 export const verifyEmailDeletion = async (otpCode: string): Promise<string> => {

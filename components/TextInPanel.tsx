@@ -16,6 +16,7 @@ import {
 
 type Props = {
   attempt: TextInAttempt;
+  /** The number to text from, or a masked one ("0917 *** **42"). */
   phoneNumber: string;
   status: TextInStatus["status"];
   notice: string;
@@ -131,7 +132,7 @@ export default function TextInPanel({
   const [composerFailed, setComposerFailed] = useState(false);
   const [helpOpen, setHelpOpen] = useState(false);
   const [countdownEnded, setCountdownEnded] = useState(false);
-  const from = formatPHNumber(phoneNumber);
+  const from = phoneNumber.includes("*") ? phoneNumber : formatPHNumber(phoneNumber);
   const done = status === "verified";
   const ended = status === "expired" || status === "failed";
   const active = !done && !ended;

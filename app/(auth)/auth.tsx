@@ -1,17 +1,18 @@
 import {sendLoginEmailCode} from "@/api/clientVerification";
-import {verificationError, verificationErrorCode} from "@/utils/helpers/contactVerification";
 import CustomKeyAvoidingView from "@/components/CustomKeyAvoid";
 import LogoWithText from "@/components/LogoWithText";
+import {useAllowedDomains} from "@/hooks/useAllowedDomains";
 import { useAppStore } from "@/store/useAppStore";
-import { handleSendOtpError, routeAuthGuardError } from "@/utils/helpers/authGuardErrors";
+import { routeAuthGuardError } from "@/utils/helpers/authGuardErrors";
+import {verificationError} from "@/utils/helpers/contactVerification";
 import { getDeviceId } from "@/utils/helpers/deviceId";
-import { SEND_OTP_TIMEOUT_MS } from "@/utils/helpers/network";
+import {allowedDomainsMessage, isAllowedEmailDomain} from "@/utils/helpers/emailDomain";
 import { Ionicons } from "@expo/vector-icons";
-import axios from "axios";
-import { Link, router } from "expo-router";
+import { Link, router, useLocalSearchParams } from "expo-router";
 import * as SecureStore from "expo-secure-store";
 import React, { useState } from "react";
 import {
+  ActivityIndicator,
   Alert,
   Platform,
   Pressable,
@@ -22,68 +23,39 @@ import {
 import { SafeAreaView } from "react-native-safe-area-context";
 import { RESEND_KEY, RESEND_TIMEOUT_SECONDS } from "./otp";
 
+// Mobile number: the user texts a code to FastMet from that number
+// (text-in); FastMet sends no SMS. Email: a code to the inbox.
 const Auth = () => {
+  const params = useLocalSearchParams<{tab?: "email"}>();
   const [phoneNumber, setPhoneNumber] = useState("");
   const [email, setEmail] = useState("");
-  const [byEmail, setByEmail] = useState(false);
-  const validEmail = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim());
-  const valid = byEmail ? validEmail : /^9\d{9}$/.test(phoneNumber);
+  const [byEmail, setByEmail] = useState(params.tab === "email");
+  const allowedDomains = useAllowedDomains();
+  const validEmailFormat = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim());
+  const domainAllowed = isAllowedEmailDomain(email, allowedDomains);
+  const valid = byEmail ? validEmailFormat && domainAllowed : /^9\d{9}$/.test(phoneNumber);
   const setLoading = useAppStore((s) => s.setLoading);
   const loading = useAppStore((s) => s.isLoading);
+  const canSubmit = valid && !loading;
 
   const handleSignIn = async () => {
-    const formattedPhoneNumber = `63${phoneNumber}`;
-    const deviceId = await getDeviceId();
-
+    if (!canSubmit) return;
+    if (!byEmail) {
+      router.push({pathname: "/(auth)/text-in", params: {phoneNumber: `63${phoneNumber}`}});
+      return;
+    }
+    let deviceId: string | undefined;
     try {
       setLoading(true);
-      if (byEmail) {
-        const destination = email.trim().toLowerCase();
-        await sendLoginEmailCode(destination, deviceId);
-        await SecureStore.setItemAsync(`${RESEND_KEY}_email`, String(Date.now() + RESEND_TIMEOUT_SECONDS * 1000));
-        router.push({pathname: "/(auth)/otp", params: {method: "email", destination}});
-        return;
-      }
-      const res = await axios.post(
-        `${process.env.EXPO_PUBLIC_BASE_URL}/api/auth/send-otp-client`,
-        {
-          phoneNumber: formattedPhoneNumber,
-          deviceId,
-        },
-        // The server sends the SMS before answering.
-        {timeout: SEND_OTP_TIMEOUT_MS},
-      );
-
-      if (res.data.success) {
-        useAppStore.getState().setAuthData({
-          phoneNumber: formattedPhoneNumber,
-        });
-
-        const availableAt = Date.now() + RESEND_TIMEOUT_SECONDS * 1000;
-        await SecureStore.setItemAsync(RESEND_KEY, String(availableAt));
-        router.replace("/(auth)/otp");
-      }
+      deviceId = await getDeviceId();
+      const destination = email.trim().toLowerCase();
+      await sendLoginEmailCode(destination, deviceId);
+      await SecureStore.setItemAsync(`${RESEND_KEY}_email`, String(Date.now() + RESEND_TIMEOUT_SECONDS * 1000));
+      router.push({pathname: "/(auth)/otp", params: {method: "email", destination}});
     } catch (error: any) {
-      if (byEmail) {
-        if (verificationErrorCode(error) === "EMAIL_NOT_VERIFIED") {
-          Alert.alert(
-            "Verify your email",
-            verificationError(error, "Sign in by phone to verify this email."),
-            [
-              {text: "Cancel", style: "cancel"},
-              {text: "Use mobile number", onPress: () => setByEmail(false)},
-            ],
-          );
-        } else if (!routeAuthGuardError(error, {deviceId})) {
-          Alert.alert("Couldn't send code", verificationError(error, "Please try again."));
-        }
-        return;
+      if (!routeAuthGuardError(error, {deviceId})) {
+        Alert.alert("Couldn't send code", verificationError(error, "Please try again."));
       }
-      handleSendOtpError(
-        error,
-        {deviceId, phoneNumber: formattedPhoneNumber},
-        {onRetry: handleSignIn},
-      );
     } finally {
       setLoading(false);
     }
@@ -109,13 +81,14 @@ const Auth = () => {
         </View>
       )}
       <CustomKeyAvoidingView>
-        <View className="justify-center flex-1 gap-10 px-6 pt-6">
+        <View className="justify-center flex-1 gap-16 px-6 pt-6">
           <LogoWithText />
 
           <View className="gap-4">
             <View className="flex-row gap-3">
               <Pressable
                 onPress={() => setByEmail(false)}
+                disabled={loading}
                 accessibilityRole="tab"
                 accessibilityState={{selected: !byEmail}}
                 className={`flex-1 flex-row items-center justify-center gap-2 rounded-lg border p-3 ${byEmail ? "border-gray-200" : "border-darkPrimary bg-orange-50"}`}
@@ -129,6 +102,7 @@ const Auth = () => {
               </Pressable>
               <Pressable
                 onPress={() => setByEmail(true)}
+                disabled={loading}
                 accessibilityRole="tab"
                 accessibilityState={{selected: byEmail}}
                 className={`flex-1 flex-row items-center justify-center gap-2 rounded-lg border p-3 ${byEmail ? "border-darkPrimary bg-orange-50" : "border-gray-200"}`}
@@ -142,35 +116,58 @@ const Auth = () => {
               </Pressable>
             </View>
             {byEmail ? (
-              <TextInput
-                value={email}
-                onChangeText={setEmail}
-                keyboardType="email-address"
-                autoCapitalize="none"
-                autoComplete="email"
-                accessibilityLabel="Email address"
-                placeholder="Enter email address"
-                placeholderTextColor="#9CA3AF"
-                className="rounded-lg border border-gray-200 bg-gray-100 px-3 py-4 text-gray-800"
-              />
+              <View className="gap-2">
+                <View className="flex-row items-center rounded-lg border border-gray-200 bg-gray-100 px-3">
+                  <Ionicons name="mail-outline" size={18} color="#6B7280" />
+                  <TextInput
+                    value={email}
+                    onChangeText={setEmail}
+                    keyboardType="email-address"
+                    autoCapitalize="none"
+                    autoCorrect={false}
+                    autoComplete="email"
+                    accessibilityLabel="Email address"
+                    placeholder="you@gmail.com"
+                    placeholderTextColor="#9CA3AF"
+                    className="ml-2 flex-1 py-0 text-gray-800"
+                    style={{height: Platform.OS === "ios" ? 54 : 46}}
+                    editable={!loading}
+                  />
+                </View>
+                {validEmailFormat && !domainAllowed && (
+                  <Text accessibilityLiveRegion="polite" className="text-xs text-red-600">
+                    {allowedDomainsMessage(allowedDomains)}
+                  </Text>
+                )}
+                <Text className="text-xs leading-5 text-gray-500">
+                  We&apos;ll email you a 6-digit code.
+                </Text>
+              </View>
             ) : (
-              <View className="flex-row items-center rounded-lg border border-gray-200 bg-gray-100 px-3">
-                <Text className="mr-2 border-r-2 border-lightPrimary pr-2 text-gray-600">+63</Text>
-                <TextInput
-                  value={phoneNumber}
-                  onChangeText={(value) => setPhoneNumber(value.replace(/\D/g, "").replace(/^(?:63|0)/, "").slice(0, 10))}
-                  keyboardType="phone-pad"
-                  autoComplete="tel-national"
-                  accessibilityLabel="Mobile number"
-                  placeholder="Enter mobile number"
-                  placeholderTextColor="#9CA3AF"
-                  className="flex-1 py-4 text-gray-800"
-                />
+              <View className="gap-2">
+                <View className="flex-row items-center rounded-lg border border-gray-200 bg-gray-100 px-3">
+                  <Text className="mr-2 border-r-2 border-lightPrimary pr-2 text-gray-600">+63</Text>
+                  <TextInput
+                    value={phoneNumber}
+                    onChangeText={(value) => setPhoneNumber(value.replace(/\D/g, "").replace(/^(?:63|0)/, "").slice(0, 10))}
+                    keyboardType="phone-pad"
+                    autoComplete="tel-national"
+                    accessibilityLabel="Mobile number"
+                    placeholder="9123456789"
+                    placeholderTextColor="#9CA3AF"
+                    className="flex-1 py-0 text-gray-800"
+                    style={{height: Platform.OS === "ios" ? 54 : 46}}
+                    editable={!loading}
+                  />
+                </View>
+                <Text className="text-xs leading-5 text-gray-500">
+                  You&apos;ll text a code to FastMet from this number. Regular SMS rate applies.
+                </Text>
               </View>
             )}
 
             <Text className="mt-4 text-sm text-center text-gray-600">
-              By signing in, you agree to FastMet&apos;s{" "}
+              By continuing, you agree to FastMet&apos;s{" "}
               <Link href="/(public_screens)/terms&conditions">
                 <Text className="font-semibold text-lightPrimary">
                   Terms &amp; Conditions
@@ -187,29 +184,21 @@ const Auth = () => {
 
             {/* Button */}
             <Pressable
-              disabled={!valid || loading}
-              className={`mt-4 py-4 rounded-lg bg-lightPrimary items-center justify-center active:bg-darkPrimary ${
-                valid ? "" : "opacity-70"
+              disabled={!canSubmit}
+              className={`mt-4 rounded-lg bg-lightPrimary items-center justify-center active:bg-darkPrimary ${
+                canSubmit ? "" : "opacity-70"
               }`}
               style={{ height: Platform.OS === "ios" ? 50 : 46 }}
               onPress={handleSignIn}
             >
-              <Text className="font-semibold text-center text-white">
-                {byEmail ? "Send email code" : "Send SMS code"}
-              </Text>
+              {loading ? (
+                <ActivityIndicator color="#fff" />
+              ) : (
+                <Text className="font-semibold text-center text-white">
+                  {byEmail ? "Send email code" : "Continue"}
+                </Text>
+              )}
             </Pressable>
-            {!byEmail && (
-              <Pressable
-                disabled={!valid || loading}
-                onPress={() => router.push({
-                  pathname: "/(auth)/text-in",
-                  params: {phoneNumber: `63${phoneNumber}`},
-                })}
-                className={`items-center py-2 ${valid ? "" : "opacity-40"}`}
-              >
-                <Text className="font-semibold text-darkPrimary">Text a code to FastMet</Text>
-              </Pressable>
-            )}
           </View>
         </View>
       </CustomKeyAvoidingView>

@@ -26,22 +26,25 @@ export async function sendVerifyEmailCode(email: string) {
   await api.post("/profile/verification/email/send", {email}, {timeout: SEND_OTP_TIMEOUT_MS});
 }
 
-export async function sendVerifyPhoneCode(phoneNumber: string) {
-  await api.post("/profile/verification/phone/send", {phoneNumber}, {timeout: SEND_OTP_TIMEOUT_MS});
-}
-
 export async function sendPhoneChangeEmailCode(phoneNumber: string) {
   await api.post("/profile/verification/phone/change/email/send", {phoneNumber}, {timeout: SEND_OTP_TIMEOUT_MS});
 }
 
-export async function sendPhoneChangeSmsCode(phoneNumber: string, emailCode?: string) {
-  await api.post("/profile/verification/phone/change/sms/send", {phoneNumber, emailCode}, {timeout: SEND_OTP_TIMEOUT_MS});
+/** The email code approves the change once; a new text-in code within ten minutes needs none. */
+export async function startPhoneChangeTextIn(phoneNumber: string, emailCode?: string) {
+  const {data} = await api.post<TextInAttempt>("/profile/verification/phone/change/text-in", {phoneNumber, emailCode});
+  return data;
 }
 
-export async function confirmPhoneChange(phoneNumber: string, otpCode: string) {
+export async function pollPhoneChangeTextIn(attemptId: string) {
+  const {data} = await api.get<TextInStatus>(`/profile/verification/phone/change/text-in/${attemptId}`);
+  return data;
+}
+
+export async function confirmPhoneChange(phoneNumber: string, verifyToken: string) {
   const {data} = await api.post<{phoneNumber: string; phoneVerified: boolean}>(
     "/profile/verification/phone/change/verify",
-    {phoneNumber, otpCode},
+    {phoneNumber, verifyToken},
   );
   return data;
 }
@@ -60,10 +63,10 @@ export type VerifiedClientPhone = {
   gender: "male" | "female" | null;
 };
 
-export async function attachClientPhone(verifyToken: string, method: "sms" | "text-in") {
+export async function attachClientPhone(verifyToken: string) {
   const {data} = await api.post<VerifiedClientPhone>(
     "/profile/verification/phone/verify",
-    {verifyToken, method},
+    {verifyToken},
   );
   return data;
 }
@@ -97,4 +100,46 @@ export async function pollClientTextIn(attemptId: string, deviceId: string, atta
     ? await api.get<TextInStatus>(`/profile/verification/phone/text-in/${attemptId}`)
     : await guest.get<TextInStatus>(`/text-in/${attemptId}`, {params: {deviceId}});
   return res.data;
+}
+
+// ─── Sign-in confirm step (409 CONFIRM_CONTACT) ──────────────────────────────
+
+export async function answerConfirmContact(challengeId: string, deviceId: string, value: string) {
+  const {data} = await guest.post<LoginResponse>("/confirm-contact", {challengeId, deviceId, value});
+  return data;
+}
+
+/** The number on the account comes back masked: the user never types it. */
+export type ConfirmAlternate =
+  | ({method: "text-in"; phoneNumber: string} & TextInAttempt)
+  | {method: "email"; maskedEmail: string};
+
+export async function startConfirmAlternate(challengeId: string, deviceId: string) {
+  const {data} = await guest.post<ConfirmAlternate>(
+    "/confirm-contact/alternate",
+    {challengeId, deviceId},
+    {timeout: SEND_OTP_TIMEOUT_MS},
+  );
+  return data;
+}
+
+export async function pollConfirmAlternate(attemptId: string, deviceId: string) {
+  const {data} = await guest.get<TextInStatus>(`/confirm-contact/alternate/${attemptId}`, {params: {deviceId}});
+  return data;
+}
+
+export async function completeConfirmAlternate(challengeId: string, deviceId: string) {
+  const {data} = await guest.post<LoginResponse>("/confirm-contact/alternate/complete", {challengeId, deviceId});
+  return data;
+}
+
+export async function verifyConfirmAlternateEmail(challengeId: string, deviceId: string, otpCode: string) {
+  const {data} = await guest.post<LoginResponse>("/confirm-contact/alternate/verify", {challengeId, deviceId, otpCode});
+  return data;
+}
+
+/** "This isn't my account": a new account with the contact just proven. */
+export async function rejectConfirmContact(challengeId: string, deviceId: string) {
+  const {data} = await guest.post<LoginResponse>("/confirm-contact/not-mine", {challengeId, deviceId});
+  return data;
 }

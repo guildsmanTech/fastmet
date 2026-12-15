@@ -1,13 +1,18 @@
 import CustomKeyAvoidingView from "@/components/CustomKeyAvoid";
+import TextInPanel from "@/components/TextInPanel";
 import {
   APPEAL_MESSAGE_MAX,
   APPEAL_MESSAGE_MIN,
-  sendBanAppealCode,
+  pollBanAppealTextIn,
+  sendBanAppealEmailCode,
+  startBanAppealTextIn,
   submitBanAppeal,
   type AppealSummary,
 } from "@/api/banAppeal";
 import { accountBannedRoute } from "@/constants/routes";
+import { useTextIn } from "@/hooks/useTextIn";
 import { describeAppealError } from "@/utils/helpers/banAppeal";
+import { getDeviceId } from "@/utils/helpers/deviceId";
 import { Ionicons } from "@expo/vector-icons";
 import { router, useLocalSearchParams } from "expo-router";
 import { useEffect, useState } from "react";
@@ -15,6 +20,7 @@ import {
   ActivityIndicator,
   Alert,
   Pressable,
+  ScrollView,
   Text,
   TextInput,
   View,
@@ -23,7 +29,10 @@ import { SafeAreaView } from "react-native-safe-area-context";
 
 const RESEND_SECONDS = 60;
 
-type Step = "form" | "code" | "sent";
+type Step = "form" | "text-in" | "code" | "sent";
+
+// The banned number proves itself by text-in, or, without the SIM, the
+// account's verified email gets a code.
 
 export default function BanAppealScreen() {
   const params = useLocalSearchParams<{
@@ -33,7 +42,9 @@ export default function BanAppealScreen() {
   const banReason = params.banReason ?? "";
 
   const [step, setStep] = useState<Step>("form");
+  const [byEmail, setByEmail] = useState(false);
   const [phone, setPhone] = useState(params.phoneNumber ?? "");
+  const [email, setEmail] = useState("");
   const [message, setMessage] = useState("");
   const [code, setCode] = useState("");
   const [codeError, setCodeError] = useState<string | null>(null);
@@ -49,11 +60,15 @@ export default function BanAppealScreen() {
   }, [resendIn]);
 
   const trimmedPhone = phone.trim();
+  const trimmedEmail = email.trim().toLowerCase();
   const trimmedMessage = message.trim();
   const messageOk =
     trimmedMessage.length >= APPEAL_MESSAGE_MIN &&
     trimmedMessage.length <= APPEAL_MESSAGE_MAX;
-  const canSend = trimmedPhone.length > 0 && messageOk && !sending;
+  const contactOk = byEmail
+    ? /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmedEmail)
+    : trimmedPhone.length > 0;
+  const canSend = contactOk && messageOk && !sending;
   const canSubmit = /^\d{6}$/.test(code) && !submitting;
 
   /**
@@ -102,11 +117,45 @@ export default function BanAppealScreen() {
     }
   };
 
-  const handleSendCode = async () => {
-    if (sending || (step === "form" && !canSend)) return;
+  const textIn = useTextIn({
+    create: async () =>
+      startBanAppealTextIn(trimmedPhone, await getDeviceId()),
+    poll: async (attemptId) => pollBanAppealTextIn(attemptId, await getDeviceId()),
+    onVerified: async (verifyToken) => {
+      if (!verifyToken) return;
+      try {
+        const appeal = await submitBanAppeal({
+          verifyToken,
+          deviceId: await getDeviceId(),
+          message: trimmedMessage,
+        });
+        setResult(appeal);
+        setStep("sent");
+      } catch (error) {
+        const failure = describeAppealError(error);
+        // The form has no code field: say it here.
+        if (failure.kind === "invalid_code") Alert.alert("Couldn't confirm", failure.message);
+        else handleError(error);
+        setStep("form");
+      }
+    },
+    onError: (error) => {
+      handleError(error);
+      setStep("form");
+      return true;
+    },
+  });
+
+  const handleContinue = async () => {
+    if (sending || !canSend) return;
+    if (!byEmail) {
+      setStep("text-in");
+      void textIn.start();
+      return;
+    }
     try {
       setSending(true);
-      await sendBanAppealCode(trimmedPhone);
+      await sendBanAppealEmailCode(trimmedEmail);
       setCode("");
       setCodeError(null);
       setResendIn(RESEND_SECONDS);
@@ -124,7 +173,7 @@ export default function BanAppealScreen() {
       setSubmitting(true);
       setCodeError(null);
       const appeal = await submitBanAppeal({
-        phoneNumber: trimmedPhone,
+        email: trimmedEmail,
         code,
         message: trimmedMessage,
       });
@@ -135,6 +184,11 @@ export default function BanAppealScreen() {
     } finally {
       setSubmitting(false);
     }
+  };
+
+  const backToForm = () => {
+    textIn.reset();
+    setStep("form");
   };
 
   const goBack = () => {
@@ -190,25 +244,57 @@ export default function BanAppealScreen() {
             Appeal your ban
           </Text>
           <Text className="mb-6 text-sm leading-6 text-gray-500">
-            Tell us why the ban should be lifted. We will send a code to your
-            number to confirm it is yours.
+            Tell us why the ban should be lifted, then confirm the account is
+            yours: text a code from its number, or get a code at its verified
+            email.
           </Text>
 
           {step === "form" ? (
             <>
-              <Text className="text-sm font-semibold text-[#111] mb-2">
-                Mobile number
-              </Text>
-              <TextInput
-                className="w-full border-2 border-gray-300 rounded-xl px-4 py-3 text-sm text-[#111] mb-4 bg-white"
-                placeholder="09XX XXX XXXX"
-                placeholderTextColor="#9CA3AF"
-                keyboardType="phone-pad"
-                autoComplete="tel"
-                maxLength={20}
-                value={phone}
-                onChangeText={setPhone}
-              />
+              <View className="flex-row gap-3 mb-3">
+                {([false, true] as const).map((email) => (
+                  <Pressable
+                    key={String(email)}
+                    onPress={() => setByEmail(email)}
+                    accessibilityRole="tab"
+                    accessibilityState={{ selected: byEmail === email }}
+                    className={`flex-1 flex-row items-center justify-center gap-2 rounded-lg border p-3 ${byEmail === email ? "border-darkPrimary bg-orange-50" : "border-gray-200"}`}
+                  >
+                    <Ionicons
+                      name={email ? "mail-outline" : "phone-portrait-outline"}
+                      size={16}
+                      color={byEmail === email ? "#9A3412" : "#6B7280"}
+                    />
+                    <Text className="shrink font-semibold text-gray-800">
+                      {email ? "Email" : "Mobile number"}
+                    </Text>
+                  </Pressable>
+                ))}
+              </View>
+              {byEmail ? (
+                <TextInput
+                  className="w-full border-2 border-gray-300 rounded-xl px-4 py-3 text-sm text-[#111] mb-4 bg-white"
+                  placeholder="Verified email on the account"
+                  placeholderTextColor="#9CA3AF"
+                  keyboardType="email-address"
+                  autoCapitalize="none"
+                  autoComplete="email"
+                  maxLength={254}
+                  value={email}
+                  onChangeText={setEmail}
+                />
+              ) : (
+                <TextInput
+                  className="w-full border-2 border-gray-300 rounded-xl px-4 py-3 text-sm text-[#111] mb-4 bg-white"
+                  placeholder="09XX XXX XXXX"
+                  placeholderTextColor="#9CA3AF"
+                  keyboardType="phone-pad"
+                  autoComplete="tel"
+                  maxLength={20}
+                  value={phone}
+                  onChangeText={setPhone}
+                />
+              )}
 
               <Text className="text-sm font-semibold text-[#111] mb-2">
                 Your appeal
@@ -233,7 +319,7 @@ export default function BanAppealScreen() {
               </Text>
 
               <Pressable
-                onPress={handleSendCode}
+                onPress={handleContinue}
                 disabled={!canSend}
                 className={`rounded-xl py-4 items-center w-full mb-4 bg-lightPrimary active:bg-darkPrimary ${
                   canSend ? "" : "opacity-50"
@@ -243,16 +329,43 @@ export default function BanAppealScreen() {
                   <ActivityIndicator color="#fff" />
                 ) : (
                   <Text className="text-base font-semibold text-white">
-                    Send code
+                    {byEmail ? "Send email code" : "Continue"}
                   </Text>
                 )}
               </Pressable>
             </>
+          ) : step === "text-in" ? (
+            <ScrollView contentContainerStyle={{ gap: 16, paddingBottom: 24 }}>
+              {textIn.attempt ? (
+                <TextInPanel
+                  key={textIn.attempt.attemptId}
+                  attempt={textIn.attempt}
+                  phoneNumber={trimmedPhone}
+                  status={textIn.status}
+                  notice={textIn.notice}
+                  wrongSender={textIn.hints?.wrongSender}
+                  wrongWord={textIn.hints?.wrongWord}
+                  onNewCode={textIn.start}
+                />
+              ) : (
+                <ActivityIndicator color="#FF8A00" />
+              )}
+              {textIn.status !== "verified" && (
+                <Pressable
+                  onPress={backToForm}
+                  className="items-center mt-1 active:opacity-70"
+                >
+                  <Text className="text-sm font-medium text-gray-500">
+                    Change number or appeal
+                  </Text>
+                </Pressable>
+              )}
+            </ScrollView>
           ) : (
             <>
               <Text className="mb-4 text-sm leading-6 text-gray-700">
                 We sent a 6-digit code to{" "}
-                <Text className="font-semibold">{trimmedPhone}</Text>.
+                <Text className="font-semibold">{trimmedEmail}</Text>.
               </Text>
               <TextInput
                 className={`w-full border-2 rounded-xl px-4 py-3 text-lg tracking-[8px] text-center text-[#111] mb-2 bg-white ${
@@ -261,7 +374,7 @@ export default function BanAppealScreen() {
                 placeholder="000000"
                 placeholderTextColor="#D1D5DB"
                 keyboardType="number-pad"
-                autoComplete="sms-otp"
+                autoComplete="one-time-code"
                 textContentType="oneTimeCode"
                 maxLength={6}
                 value={code}
@@ -275,7 +388,7 @@ export default function BanAppealScreen() {
               ) : null}
 
               <Pressable
-                onPress={handleSendCode}
+                onPress={handleContinue}
                 disabled={resendIn > 0 || sending}
                 className="self-start py-2 mb-4 active:opacity-60"
               >
@@ -310,7 +423,7 @@ export default function BanAppealScreen() {
                 className="items-center mt-1 active:opacity-70"
               >
                 <Text className="text-sm font-medium text-gray-500">
-                  Change number or appeal
+                  Change email or appeal
                 </Text>
               </Pressable>
             </>

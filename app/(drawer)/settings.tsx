@@ -1,7 +1,7 @@
 import {
   fetchDeletionEligibility,
   requestAccountDeletion,
-  sendOTPAccountDeletion,
+  sendDeletionEmailCode,
   type DeletionEligibility,
 } from "@/api/accountDeletion";
 import DeleteAccountModal from "@/components/modals/deleteAccountModal";
@@ -64,6 +64,7 @@ const Settings = () => {
   const [showOtpModal, setShowOtpModal] = useState(false);
   const [otpSending, setOtpSending] = useState(false);
   const phoneNumber = useAppStore((s) => s.phoneNumber);
+  const phoneVerified = useAppStore((s) => s.phoneVerified);
   // The code modal replaces the delete modal; on iOS it opens once that one is gone.
   const deleteToOtp = useAfterModalDismiss();
 
@@ -319,8 +320,9 @@ const Settings = () => {
   const handleSendDeletionOtp = async () => {
     try {
       setOtpSending(true);
-      const {phoneNumber, email, emailVerified} = useAppStore.getState();
-      await sendOTPAccountDeletion(!phoneNumber && !!email && emailVerified);
+      // A verified number confirms by text-in (the modal starts it); an
+      // account without one gets a code at its verified email.
+      if (!useAppStore.getState().phoneVerified) await sendDeletionEmailCode();
       setShowDeleteModal(false);
       deleteToOtp.after(() => setShowOtpModal(true));
     } catch (error: any) {
@@ -541,6 +543,7 @@ const Settings = () => {
         isOpen={showOtpModal}
         setIsOpen={setShowOtpModal}
         phoneNumber={phoneNumber}
+        phoneVerified={phoneVerified}
         onVerifySuccess={handleConfirmDelete}
         loading={deleteLoading}
       />

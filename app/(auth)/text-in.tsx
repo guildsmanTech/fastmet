@@ -3,122 +3,65 @@ import {
   loginWithOtpProof,
   pollClientTextIn,
   startClientTextIn,
-  type TextInAttempt,
-  type TextInStatus,
 } from "@/api/clientVerification";
 import TextInPanel from "@/components/TextInPanel";
+import {useTextIn} from "@/hooks/useTextIn";
 import {routeAuthGuardError} from "@/utils/helpers/authGuardErrors";
-import {completeClientSignIn} from "@/utils/helpers/clientSignIn";
+import {completeClientSignIn, openConfirmContact} from "@/utils/helpers/clientSignIn";
 import {
   finishPhoneVerification,
   offerExistingPhoneSignIn,
-  verificationError,
 } from "@/utils/helpers/contactVerification";
 import {getDeviceId} from "@/utils/helpers/deviceId";
 import {Ionicons} from "@expo/vector-icons";
 import {isAxiosError} from "axios";
 import {router, useLocalSearchParams} from "expo-router";
-import {useCallback, useEffect, useRef, useState} from "react";
-import {ActivityIndicator, AppState, Pressable, ScrollView, Text, View} from "react-native";
+import {useEffect, useRef} from "react";
+import {ActivityIndicator, Pressable, ScrollView, Text, View} from "react-native";
 import {SafeAreaView} from "react-native-safe-area-context";
 
+/**
+ * Sign in, or (attach) verify the signed-in account's number, by texting a
+ * code from that number to FastMet.
+ */
 export default function ClientTextIn() {
   const params = useLocalSearchParams<{phoneNumber: string; attach?: "1"; next?: "face"}>();
   const attach = params.attach === "1";
-  const [attempt, setAttempt] = useState<TextInAttempt | null>(null);
-  const [device, setDevice] = useState("");
-  const [status, setStatus] = useState<TextInStatus["status"]>("pending");
-  const [hints, setHints] = useState<Pick<TextInStatus, "wrongSender" | "wrongWord"> | null>(null);
-  const [notice, setNotice] = useState("");
-  const [stopped, setStopped] = useState(false);
-  const [starting, setStarting] = useState(false);
+  const device = useRef("");
   const started = useRef(false);
 
-  const start = useCallback(async () => {
-    setStarting(true);
-    setNotice("");
-    setAttempt(null);
-    setStatus("pending");
-    setHints(null);
-    setStopped(false);
-    try {
-      const deviceId = await getDeviceId();
-      setDevice(deviceId);
-      setAttempt(await startClientTextIn(params.phoneNumber, deviceId, attach));
-    } catch (err) {
-      if (attach) offerExistingPhoneSignIn(err);
-      if (!isAxiosError(err) || !routeAuthGuardError(err, {phoneNumber: params.phoneNumber})) {
-        setNotice(verificationError(err, "Couldn't create a code. Try again or use SMS."));
+  const handleError = (err: unknown) => {
+    if (attach && offerExistingPhoneSignIn(err)) return true;
+    if (!attach && openConfirmContact(err, params.phoneNumber)) return true;
+    return isAxiosError(err) && routeAuthGuardError(err, {deviceId: device.current, phoneNumber: params.phoneNumber});
+  };
+
+  const textIn = useTextIn({
+    create: async () => {
+      device.current = await getDeviceId();
+      return startClientTextIn(params.phoneNumber, device.current, attach);
+    },
+    poll: async (attemptId) => pollClientTextIn(attemptId, await getDeviceId(), attach),
+    onVerified: async (verifyToken) => {
+      if (!verifyToken) return;
+      if (attach) {
+        finishPhoneVerification(await attachClientPhone(verifyToken), params.next);
+      } else {
+        completeClientSignIn(await loginWithOtpProof(verifyToken, await getDeviceId()));
       }
-      setStopped(true);
-    } finally {
-      setStarting(false);
-    }
-  }, [attach, params.phoneNumber]);
+    },
+    onError: handleError,
+    startFailedMessage: attach
+      ? "Couldn't create a code. Please try again."
+      : "Couldn't create a code. Try again or sign in with your email.",
+  });
+  const {start} = textIn;
 
   useEffect(() => {
     if (started.current) return;
     started.current = true;
     void start();
   }, [start]);
-
-  useEffect(() => {
-    if (!attempt || stopped) return;
-    let cancelled = false;
-    let timer: ReturnType<typeof setTimeout>;
-
-    async function poll(attemptId: string) {
-      if (AppState.currentState === "active") {
-        try {
-          const result = await pollClientTextIn(attemptId, device, attach);
-          if (cancelled) return;
-          if (result.status === "verified" && result.verifyToken) {
-            setStatus("verified");
-            setNotice("");
-            if (attach) {
-              const verified = await attachClientPhone(result.verifyToken, "text-in");
-              if (cancelled) return;
-              finishPhoneVerification(verified, params.next);
-            } else {
-              const login = await loginWithOtpProof(result.verifyToken, device);
-              if (cancelled) return;
-              completeClientSignIn(login);
-            }
-            setStopped(true);
-            return;
-          }
-          if (result.status === "expired" || result.status === "failed") {
-            setStatus(result.status);
-            setNotice(result.reason ?? "");
-            setStopped(true);
-            return;
-          }
-          setHints({wrongSender: result.wrongSender, wrongWord: result.wrongWord});
-          setNotice("");
-        } catch (err) {
-          if (cancelled) return;
-          const httpStatus = isAxiosError(err) ? err.response?.status : undefined;
-          if (httpStatus && httpStatus >= 400 && httpStatus < 500 && httpStatus !== 429) {
-            if (attach) offerExistingPhoneSignIn(err);
-            if (!isAxiosError(err) || !routeAuthGuardError(err, {deviceId: device, phoneNumber: params.phoneNumber})) {
-              setNotice(verificationError(err, "Couldn't complete verification. Request a new code."));
-            }
-            setStatus("failed");
-            setStopped(true);
-            return;
-          }
-          setNotice("Couldn't complete verification yet. We'll try again.");
-        }
-      }
-      if (!cancelled) timer = setTimeout(() => void poll(attemptId), 3000);
-    }
-
-    void poll(attempt.attemptId);
-    return () => {
-      cancelled = true;
-      clearTimeout(timer);
-    };
-  }, [attempt, attach, device, params.next, params.phoneNumber, stopped]);
 
   const goBack = () => {
     if (attach) {
@@ -152,32 +95,32 @@ export default function ClientTextIn() {
             <Text className="text-center text-sm leading-5 text-gray-500">
               {attach
                 ? "Text the code below to FastMet to verify your mobile number."
-                : "Not getting our SMS? Text the code below to FastMet to sign in."}
+                : "Text the code below to FastMet from this number to sign in. We don't send codes by SMS."}
             </Text>
           </View>
-          {starting && <ActivityIndicator color="#FF8A00" />}
-          {attempt ? (
+          {textIn.starting && <ActivityIndicator color="#FF8A00" />}
+          {textIn.attempt ? (
             <TextInPanel
-              key={attempt.attemptId}
-              attempt={attempt}
+              key={textIn.attempt.attemptId}
+              attempt={textIn.attempt}
               phoneNumber={params.phoneNumber}
-              status={status}
-              notice={notice}
-              wrongSender={hints?.wrongSender}
-              wrongWord={hints?.wrongWord}
+              status={textIn.status}
+              notice={textIn.notice}
+              wrongSender={textIn.hints?.wrongSender}
+              wrongWord={textIn.hints?.wrongWord}
               onNewCode={start}
             />
           ) : (
             <View className="gap-3">
-              {!!notice && (
+              {!!textIn.notice && (
                 <View className="flex-row items-center gap-2 rounded-xl border border-red-200 bg-red-50 px-4 py-3">
                   <Ionicons name="alert-circle" size={18} color="#DC2626" />
                   <Text accessibilityLiveRegion="polite" className="flex-1 text-sm text-red-700">
-                    {notice}
+                    {textIn.notice}
                   </Text>
                 </View>
               )}
-              {stopped && !starting && (
+              {textIn.stopped && !textIn.starting && (
                 <Pressable
                   onPress={start}
                   accessibilityRole="button"
@@ -188,10 +131,20 @@ export default function ClientTextIn() {
               )}
             </View>
           )}
-          {status !== "verified" && (
-            <Pressable onPress={goBack} accessibilityRole="button" className="items-center py-2">
-              <Text className="text-sm font-bold text-darkPrimary">Use another method</Text>
-            </Pressable>
+          {textIn.status !== "verified" && (
+            attach ? (
+              <Pressable onPress={goBack} accessibilityRole="button" className="items-center py-2">
+                <Text className="text-sm font-bold text-darkPrimary">Use another number</Text>
+              </Pressable>
+            ) : (
+              <Pressable
+                onPress={() => router.replace({pathname: "/(auth)/auth", params: {tab: "email"}})}
+                accessibilityRole="button"
+                className="items-center py-2"
+              >
+                <Text className="text-sm font-bold text-darkPrimary">Sign in with email instead</Text>
+              </Pressable>
+            )
           )}
         </View>
       </ScrollView>

@@ -22,11 +22,13 @@ export default function DeviceBlockedScreen() {
     phoneNumber,
     requestStatus: initialRequestStatus,
     adminNote,
+    registeredPhoneMasked,
   } = useLocalSearchParams<{
     deviceId: string;
     phoneNumber: string;
     requestStatus: "pending" | "rejected" | "locked" | "none";
     adminNote?: string;
+    registeredPhoneMasked?: string;
   }>();
 
   const [message, setMessage] = useState("");
@@ -93,6 +95,16 @@ export default function DeviceBlockedScreen() {
               This device is linked to another Fastmet account. If this is your
               device, you can request an admin to unlink it.
             </Text>
+            {registeredPhoneMasked ? (
+              <View className="items-center px-4 py-3 mt-4 w-full bg-gray-50 rounded-xl border border-gray-200">
+                <Text className="text-xs text-gray-500">
+                  Registered mobile number
+                </Text>
+                <Text className="mt-1 text-lg font-bold tracking-widest text-[#111]">
+                  {registeredPhoneMasked}
+                </Text>
+              </View>
+            ) : null}
           </View>
 
           {isPending && (

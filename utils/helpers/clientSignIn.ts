@@ -2,6 +2,7 @@ import {TOAST_TOP_OFFSET} from "@/config/toastOffset";
 import {ApprovalStatus} from "@/store/slices/authSlice";
 import {useAppStore} from "@/store/useAppStore";
 import {UserAddress} from "@/types/user";
+import {confirmChallengeParams, readConfirmChallenge} from "@/utils/helpers/confirmContact";
 import {Href, router} from "expo-router";
 import Toast from "react-native-toast-message";
 
@@ -27,6 +28,21 @@ export type LoginResponse = {
   };
   status: "new" | "existing" | "pre-registered";
 };
+
+/**
+ * Opens the confirm step when sign-in answered 409 CONFIRM_CONTACT.
+ * `proven` is the number or email the person just proved, shown before
+ * "This isn't my account".
+ */
+export function openConfirmContact(error: unknown, proven: string): boolean {
+  const challenge = readConfirmChallenge(error);
+  if (!challenge) return false;
+  router.replace({
+    pathname: "/(auth)/confirm-contact",
+    params: {...confirmChallengeParams(challenge), proven},
+  });
+  return true;
+}
 
 export function completeClientSignIn(data: LoginResponse) {
   useAppStore.getState().setAuthData({

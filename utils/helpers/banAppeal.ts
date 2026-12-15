@@ -46,7 +46,7 @@ export function describeAppealError(error: unknown): AppealError {
     return {
       kind: "not_banned",
       message:
-        "This number has no banned account. Check the number and try again.",
+        "We couldn't find a banned account for this. Check it and try again. An email must be the verified email on the account.",
     };
   }
   if (status === 409 && data?.code === "APPEAL_PENDING") {

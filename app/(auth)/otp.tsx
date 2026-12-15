@@ -1,18 +1,9 @@
 import CustomKeyAvoidingView from "@/components/CustomKeyAvoid";
 import { Countdown } from "@/components/Timers";
 import { useAppStore } from "@/store/useAppStore";
-import {
-  handleSendOtpError,
-  routeAuthGuardError,
-} from "@/utils/helpers/authGuardErrors";
+import { routeAuthGuardError } from "@/utils/helpers/authGuardErrors";
 import { getDeviceId } from "@/utils/helpers/deviceId";
-import { formatPHNumber } from "@/utils/helpers/format";
-import {
-  REQUEST_TIMEOUT_MS,
-  SEND_OTP_TIMEOUT_MS,
-} from "@/utils/helpers/network";
 import { Ionicons } from "@expo/vector-icons";
-import axios from "axios";
 import { router, useLocalSearchParams } from "expo-router";
 import * as SecureStore from "expo-secure-store";
 import React, { useEffect, useRef, useState } from "react";
@@ -26,14 +17,11 @@ import {
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import Toast from "react-native-toast-message";
-import {attachClientPhone, confirmClientEmail, loginWithOtpProof, sendLoginEmailCode, sendVerifyEmailCode, sendVerifyPhoneCode, verifyLoginEmailCode} from "@/api/clientVerification";
-import {completeClientSignIn, LoginResponse} from "@/utils/helpers/clientSignIn";
+import {confirmClientEmail, loginWithOtpProof, sendLoginEmailCode, sendVerifyEmailCode, verifyLoginEmailCode} from "@/api/clientVerification";
+import {completeClientSignIn, openConfirmContact} from "@/utils/helpers/clientSignIn";
 import {
   finishContactVerification,
-  finishPhoneVerification,
-  offerExistingPhoneSignIn,
   verificationError,
-  verificationErrorCode,
 } from "@/utils/helpers/contactVerification";
 import {TOAST_TOP_OFFSET} from "@/config/toastOffset";
 
@@ -43,16 +31,17 @@ export const RESEND_TIMEOUT_SECONDS = 300;
 export const RESEND_KEY = "resend_available_at";
 const OTP_VALIDITY_SECONDS = 300;
 
+// Email codes only: sign-in ("email") or verifying the signed-in account's
+// email ("verify-email"). Phones are proven by text-in (text-in.tsx).
 export default function OTPScreen() {
   const params = useLocalSearchParams<{
-    method?: "email" | "verify-email" | "verify-phone";
+    method?: "email" | "verify-email";
     destination?: string;
     next?: "face";
   }>();
-  const method = params.method ?? "sms";
-  const forEmail = method === "email" || method === "verify-email";
-  const destination = params.destination ?? useAppStore.getState().phoneNumber;
-  const resendKey = method === "sms" ? RESEND_KEY : `${RESEND_KEY}_${method}`;
+  const method = params.method === "verify-email" ? "verify-email" : "email";
+  const destination = params.destination ?? "";
+  const resendKey = `${RESEND_KEY}_${method}`;
   const [otp, setOtp] = useState(["", "", "", "", "", ""]);
   const [error, setError] = useState("");
   const [isVerifying, setIsVerifying] = useState(false);
@@ -118,16 +107,8 @@ export default function OTPScreen() {
 
       if (method === "email") {
         await sendLoginEmailCode(destination, deviceId);
-      } else if (method === "verify-email") {
-        await sendVerifyEmailCode(destination);
-      } else if (method === "verify-phone") {
-        await sendVerifyPhoneCode(destination);
       } else {
-        await axios.post(
-          `${process.env.EXPO_PUBLIC_BASE_URL}/api/auth/send-otp-client`,
-          {phoneNumber: destination, deviceId},
-          {timeout: SEND_OTP_TIMEOUT_MS},
-        );
+        await sendVerifyEmailCode(destination);
       }
 
       const availableAt = Date.now() + RESEND_TIMEOUT_SECONDS * 1000;
@@ -143,28 +124,14 @@ export default function OTPScreen() {
       Toast.show({
         type: "success",
         text1: "Code sent",
-        text2: forEmail ? "Check your inbox" : "Please check your messages",
+        text2: "Check your inbox",
         position: "top",
         visibilityTime: 5000,
         topOffset: TOAST_TOP_OFFSET,
       });
     } catch (error: any) {
-      if (method === "verify-phone" && offerExistingPhoneSignIn(error)) return;
-      if (method !== "sms") {
-        setError(verificationError(error, "Couldn't resend the code."));
-        return;
-      }
-      if (
-        handleSendOtpError(
-          error,
-          {
-            deviceId,
-            phoneNumber: useAppStore.getState().phoneNumber ?? "",
-          },
-          { onRetry: handleResendOtp },
-        )
-      )
-        return;
+      if (method === "email" && routeAuthGuardError(error, {deviceId})) return;
+      setError(verificationError(error, "Couldn't resend the code."));
     } finally {
       setIsResending(false);
       setLoading(false);
@@ -219,23 +186,7 @@ export default function OTPScreen() {
     setIsVerifying(true);
     setLoading(true);
     try {
-      const deviceId = await getDeviceId();
-
-      if (method === "verify-phone") {
-        const verified = await attachClientPhone(verifyToken, "sms");
-        pendingVerifyToken.current = null;
-        await SecureStore.deleteItemAsync(resendKey);
-        finishPhoneVerification(verified, params.next);
-        return;
-      }
-
-      const data = method === "email"
-        ? await loginWithOtpProof(verifyToken, deviceId)
-        : (await axios.post<LoginResponse>(
-            `${process.env.EXPO_PUBLIC_BASE_URL}/api/client/auth/login`,
-            {deviceId},
-            {headers: {Authorization: `Bearer ${verifyToken}`}, timeout: REQUEST_TIMEOUT_MS},
-          )).data;
+      const data = await loginWithOtpProof(verifyToken, await getDeviceId());
 
       if (data.success) {
         pendingVerifyToken.current = null;
@@ -245,26 +196,14 @@ export default function OTPScreen() {
     } catch (error: any) {
       const statusCode: number | undefined = error.response?.status;
 
-      if (method === "verify-phone" && offerExistingPhoneSignIn(error)) {
+      // The email is only typed on an account with a verified number.
+      if (openConfirmContact(error, destination)) {
         pendingVerifyToken.current = null;
-        return;
-      }
-      if (method === "email" && verificationErrorCode(error) === "EMAIL_NOT_VERIFIED") {
-        pendingVerifyToken.current = null;
-        Alert.alert(
-          "Verify your email",
-          verificationError(error, "Sign in by phone to verify this email."),
-          [{text: "Use mobile number", onPress: () => router.replace("/(auth)/auth")}],
-        );
+        await SecureStore.deleteItemAsync(resendKey);
         return;
       }
 
-      if (
-        routeAuthGuardError(error, {
-          deviceId: await getDeviceId(),
-          phoneNumber: useAppStore.getState().phoneNumber ?? "",
-        })
-      ) {
+      if (routeAuthGuardError(error, {deviceId: await getDeviceId()})) {
         pendingVerifyToken.current = null;
         return;
       }
@@ -325,16 +264,7 @@ export default function OTPScreen() {
         finishContactVerification(params.next);
         return;
       }
-      if (method === "email") {
-        verifyToken = await verifyLoginEmailCode(destination, await getDeviceId(), otpCode);
-      } else {
-        const {data} = await axios.post<{success: boolean; verifyToken: string}>(
-          `${process.env.EXPO_PUBLIC_BASE_URL}/api/auth/verify-otp`,
-          {phoneNumber: destination, otpCode},
-          {timeout: REQUEST_TIMEOUT_MS},
-        );
-        verifyToken = data.verifyToken;
-      }
+      verifyToken = await verifyLoginEmailCode(destination, await getDeviceId(), otpCode);
     } catch (error: any) {
       const statusCode: number | undefined = error.response?.status;
       const errorMessage = verificationError(error, "");
@@ -406,14 +336,14 @@ export default function OTPScreen() {
         <View className="flex-1 justify-center items-center px-6">
           {/* Title */}
           <Text className="text-3xl font-extrabold text-[#111] mb-3">
-            {forEmail ? "Verify Your Email" : "Verify Your Number"}
+            Verify Your Email
           </Text>
 
           {/* Subtitle */}
           <Text className="mb-2 text-base leading-6 text-center text-gray-500">
             Enter the 6-digit verification code sent to{" "}
             <Text className="font-semibold text-[#111] underline">
-              {forEmail ? destination : formatPHNumber(destination)}
+              {destination}
             </Text>
           </Text>
 
@@ -549,40 +479,20 @@ export default function OTPScreen() {
             )}
           </Pressable>
 
-          {!forEmail && (
-            <Pressable
-              disabled={isLoading}
-              onPress={() => {
-                const href = {
-                  pathname: "/(auth)/text-in" as const,
-                  params: {phoneNumber: destination, attach: method === "verify-phone" ? "1" : undefined, next: params.next},
-                };
-                if (method === "verify-phone") router.replace(href);
-                else router.push(href);
-              }}
-              className="mb-4 items-center"
-            >
-              <Text className="font-semibold text-darkPrimary">Text a code to FastMet</Text>
-            </Pressable>
-          )}
-
-          {/* Change Number */}
+          {/* Change email */}
           <Pressable
             onPress={() => {
-              if (method === "verify-email" || method === "verify-phone") {
-                router.replace({pathname: "/(auth)/verify-contact", params: {
-                  kind: forEmail ? "email" : "phone",
-                  next: params.next,
-                }});
+              if (method === "verify-email") {
+                router.replace({pathname: "/(auth)/verify-contact", params: {kind: "email", next: params.next}});
               } else {
-                router.replace("/(auth)/auth");
+                router.replace({pathname: "/(auth)/auth", params: {tab: "email"}});
               }
             }}
             disabled={isLoading}
             className="items-center active:opacity-70"
           >
             <Text className="text-sm font-medium text-gray-600">
-              {forEmail ? "Change email address" : "Change mobile number"}
+              Change email address
             </Text>
           </Pressable>
         </View>
