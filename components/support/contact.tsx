@@ -8,6 +8,7 @@ import {
 import {Ionicons} from "@expo/vector-icons";
 import React from "react";
 import {Linking, Pressable, ScrollView, Text, View} from "react-native";
+import {supportMailto} from "@/utils/helpers/supportEmail";
 
 export default function ContactTab() {
   const {isLoggedIn} = useAuth();
@@ -20,7 +21,7 @@ export default function ContactTab() {
       : supportHoursRows(summary.schedule);
 
   const handleEmail = () => {
-    Linking.openURL(`mailto:${process.env.EXPO_PUBLIC_SUPPORT_EMAIL}`);
+    Linking.openURL(supportMailto("Help request"));
   };
 
   return (

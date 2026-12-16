@@ -2,11 +2,11 @@ import {getActiveRejection} from "@/api/profile";
 import RestrictedScreen, {RestrictedAction} from "@/components/RestrictedScreen";
 import {useAuth} from "@/hooks/useAuth";
 import {useSupportSummary} from "@/queries/supportQueries";
-import {SUPPORT_EMAIL} from "@/utils/constants";
 import {openSupportChat} from "@/utils/helpers/openSupportChat";
 import {router} from "expo-router";
 import React, {useEffect, useState} from "react";
 import {Alert, Linking} from "react-native";
+import {supportMailto} from "@/utils/helpers/supportEmail";
 
 export default function VerificationRejectedScreen() {
   const [adminNote, setAdminNote] = useState<string | undefined>();
@@ -21,7 +21,7 @@ export default function VerificationRejectedScreen() {
   }, []);
 
   const handleEmail = () => {
-    Linking.openURL(`mailto:${SUPPORT_EMAIL}`).catch(() =>
+    Linking.openURL(supportMailto("Verification rejected")).catch(() =>
       Alert.alert("Error", "Unable to open mail app."),
     );
   };

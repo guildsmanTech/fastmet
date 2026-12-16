@@ -2,12 +2,12 @@ import {useAuth} from "@/hooks/useAuth";
 import {accountHoldKey, applyAccountHold} from "@/lib/accountHold";
 import api from "@/lib/axios";
 import {useAppStore} from "@/store/useAppStore";
-import {SUPPORT_EMAIL} from "@/utils/constants";
 import {Ionicons} from "@expo/vector-icons";
 import {useQuery} from "@tanstack/react-query";
 import {useEffect} from "react";
 import {Alert, AppState, Linking, Pressable, Text, View} from "react-native";
 import OverlayModal from "./modals/OverlayModal";
+import {supportMailto} from "@/utils/helpers/supportEmail";
 
 export function useBookingHoldVisible() {
   const {isLoggedIn} = useAuth();
@@ -74,7 +74,7 @@ export default function BookingHoldGate({visible}: {visible: boolean}) {
             </Pressable>
             <Pressable
               accessibilityRole="button"
-              onPress={() => void Linking.openURL(`mailto:${SUPPORT_EMAIL}`).catch(() =>
+              onPress={() => void Linking.openURL(supportMailto("Account on hold")).catch(() =>
                 Alert.alert("Unable to open email", "Try again from your email app."),
               )}
               className="items-center px-4 py-3"

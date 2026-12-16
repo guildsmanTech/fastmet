@@ -2,11 +2,11 @@ import RestrictedScreen, {
   type RestrictedAction,
 } from "@/components/RestrictedScreen";
 import { banAppealRoute } from "@/constants/routes";
-import { SUPPORT_EMAIL } from "@/utils/constants";
 import { formatAppealDate } from "@/utils/helpers/banAppeal";
 import { Ionicons } from "@expo/vector-icons";
 import { router, useLocalSearchParams } from "expo-router";
 import { Alert, Linking, Text, View } from "react-native";
+import {supportMailto} from "@/utils/helpers/supportEmail";
 
 type Params = {
   banReason?: string;
@@ -89,7 +89,7 @@ export default function AccountBannedScreen() {
     );
 
   const handleEmail = () => {
-    Linking.openURL(`mailto:${SUPPORT_EMAIL}`).catch(() =>
+    Linking.openURL(supportMailto("Account banned")).catch(() =>
       Alert.alert("Error", "Unable to open mail app."),
     );
   };

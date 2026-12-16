@@ -1,9 +1,9 @@
-import { SUPPORT_EMAIL } from "@/utils/constants";
 import { router, useLocalSearchParams } from "expo-router";
 import { Alert, Linking, Text } from "react-native";
 
 import RestrictedScreen from "@/components/RestrictedScreen";
 import { useEffect, useState } from "react";
+import {supportMailto} from "@/utils/helpers/supportEmail";
 
 export default function AccountSuspendedScreen() {
   const { suspendedUntil, suspensionReason } = useLocalSearchParams<{
@@ -12,7 +12,7 @@ export default function AccountSuspendedScreen() {
   }>();
 
   const handleEmail = () => {
-    Linking.openURL(`mailto:${SUPPORT_EMAIL}`).catch(() =>
+    Linking.openURL(supportMailto("Account suspended")).catch(() =>
       Alert.alert("Error", "Unable to open mail app."),
     );
   };

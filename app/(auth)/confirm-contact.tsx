@@ -27,6 +27,7 @@ import {router, useLocalSearchParams} from "expo-router";
 import {useEffect, useState} from "react";
 import {ActivityIndicator, Alert, Linking, Pressable, ScrollView, Text, TextInput, View} from "react-native";
 import {SafeAreaView} from "react-native-safe-area-context";
+import {supportMailto} from "@/utils/helpers/supportEmail";
 
 const RESEND_SECONDS = 60;
 
@@ -338,7 +339,7 @@ export default function ConfirmContact() {
                 <Text className="text-sm font-semibold text-gray-700">This isn&apos;t my account</Text>
               </Pressable>
               <Pressable
-                onPress={() => void Linking.openURL(`mailto:${SUPPORT_EMAIL}`).catch(() => Alert.alert("Contact support", SUPPORT_EMAIL))}
+                onPress={() => void Linking.openURL(supportMailto("Help signing in")).catch(() => Alert.alert("Contact support", SUPPORT_EMAIL))}
                 accessibilityRole="button"
                 className="items-center py-2"
               >

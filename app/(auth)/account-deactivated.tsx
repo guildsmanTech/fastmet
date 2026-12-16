@@ -1,11 +1,11 @@
 import RestrictedScreen from "@/components/RestrictedScreen";
-import {SUPPORT_EMAIL} from "@/utils/constants";
 import {router} from "expo-router";
 import {Alert, Linking} from "react-native";
+import {supportMailto} from "@/utils/helpers/supportEmail";
 
 export default function AccountDeactivatedScreen() {
   const handleEmail = () => {
-    Linking.openURL(`mailto:${SUPPORT_EMAIL}`).catch(() =>
+    Linking.openURL(supportMailto("Account deactivated")).catch(() =>
       Alert.alert("Error", "Unable to open mail app."),
     );
   };
