@@ -2,6 +2,7 @@ import ContactInfoCard from "@/components/maps/ContactInfoCard";
 import {LocationDetails} from "@/types/book";
 import {UserAddress} from "@/types/user";
 import {GOOGLE_MAPS_API_KEY} from "@/utils/constants";
+import {matchRecentPlaces, MIN_SEARCH_CHARS} from "@/utils/helpers/recentPlaceStorage";
 import {Ionicons} from "@expo/vector-icons";
 import React from "react";
 import {
@@ -48,6 +49,7 @@ type SearchStepViewProps = {
   recentPlaces: LocationDetails[];
   onRecentPlacePress: (place: LocationDetails) => void;
   confirmedLocation: LocationDetails | null;
+  onEditPin: () => void;
   isContactValid: boolean;
   onFinalConfirm: () => void;
   onShowCoverage?: () => void;
@@ -81,11 +83,18 @@ const SearchStepView: React.FC<SearchStepViewProps> = ({
   recentPlaces,
   onRecentPlacePress,
   confirmedLocation,
+  onEditPin,
   isContactValid,
   onFinalConfirm,
   onShowCoverage,
   bottomInset,
 }) => {
+  const [searchFocused, setSearchFocused] = React.useState(false);
+  const matches = searchFocused ? matchRecentPlaces(recentPlaces, searchText) : [];
+  // The Google input owns its results list and has no header slot. Reserve
+  // space below its input for recent matches within the same height budget.
+  const recentHeight = Math.min(matches.length, 2) * ROW_HEIGHT;
+
   return (
     <>
       <View
@@ -133,11 +142,25 @@ const SearchStepView: React.FC<SearchStepViewProps> = ({
               apiKey={GOOGLE_MAPS_API_KEY ?? ""}
               onPlaceSelect={onPlaceSelect}
               value={searchText}
+              editable={!checkingLocation}
               onTextChange={setSearchText}
-              style={customStyles}
+              onFocus={() => setSearchFocused(true)}
+              onBlur={() => setSearchFocused(false)}
+              style={{
+                ...customStyles,
+                inputContainer: {
+                  ...customStyles.inputContainer,
+                  marginBottom: recentHeight,
+                },
+                suggestionsContainer: {
+                  ...customStyles.suggestionsContainer,
+                  maxHeight: searchFocused ? RESULTS_HEIGHT - recentHeight : 0,
+                  marginTop: recentHeight ? 0 : 20,
+                },
+              }}
               languageCode="en"
               includedRegionCodes={["ph"]}
-              minCharsToFetch={2}
+              minCharsToFetch={MIN_SEARCH_CHARS}
               fetchDetails={true}
               detailsFields={[
                 "displayName",
@@ -155,6 +178,40 @@ const SearchStepView: React.FC<SearchStepViewProps> = ({
               }
               showLoadingIndicator={false}
             />
+            {matches.length > 0 && (
+              <ScrollView
+                keyboardShouldPersistTaps="handled"
+                style={{
+                  position: "absolute",
+                  top: INPUT_HEIGHT,
+                  left: 0,
+                  right: 0,
+                  height: recentHeight,
+                  backgroundColor: customStyles.suggestionsContainer.backgroundColor,
+                }}
+              >
+                {matches.map((place) => (
+                  <Pressable
+                    key={place.name}
+                    accessibilityRole="button"
+                    accessibilityLabel={`Recent place, ${place.name}, ${place.address}`}
+                    className="flex-row items-center px-3 border-b border-gray-200 active:bg-gray-200"
+                    style={{height: ROW_HEIGHT}}
+                    onPress={() => onRecentPlacePress(place)}
+                  >
+                    <Ionicons name="time-outline" size={20} color="#6B7280" />
+                    <View className="flex-1 ml-2">
+                      <Text numberOfLines={1} style={customStyles.suggestionText.main}>
+                        {place.name}
+                      </Text>
+                      <Text numberOfLines={1} style={customStyles.suggestionText.secondary}>
+                        {place.address}
+                      </Text>
+                    </View>
+                  </Pressable>
+                ))}
+              </ScrollView>
+            )}
           </Animated.View>
         </View>
       </View>
@@ -169,6 +226,18 @@ const SearchStepView: React.FC<SearchStepViewProps> = ({
       )}
 
       <ScrollView className="flex-1" keyboardShouldPersistTaps="handled">
+        {confirmedLocation && !searchFocused && !checkingLocation && (
+          <Pressable
+            accessibilityRole="button"
+            onPress={onEditPin}
+            className="flex-row items-center self-start gap-2 px-6 py-3"
+          >
+            <Ionicons name="map-outline" size={18} color={themeColor} />
+            <Text className="text-sm font-medium text-gray-700">
+              Edit pin or address details
+            </Text>
+          </Pressable>
+        )}
         <ContactInfoCard
           contactLabel={contactLabel}
           contactName={contactName}
@@ -232,7 +301,7 @@ const SearchStepView: React.FC<SearchStepViewProps> = ({
           </View>
         )}
 
-        <RecentPlacesList places={recentPlaces} onSelect={onRecentPlacePress} />
+        <RecentPlacesList places={recentPlaces.slice(0, 3)} onSelect={onRecentPlacePress} />
       </ScrollView>
 
       <View
@@ -253,9 +322,14 @@ const SearchStepView: React.FC<SearchStepViewProps> = ({
 
 export default SearchStepView;
 
+const INPUT_HEIGHT = 48;
+const ROW_HEIGHT = 60;
+const RESULTS_HEIGHT = 250;
+
 const customStyles = {
   container: {marginHorizontal: 0},
   inputContainer: {
+    height: INPUT_HEIGHT,
     borderWidth: 0,
     borderColor: "transparent",
     backgroundColor: "transparent",
@@ -263,8 +337,6 @@ const customStyles = {
   input: {minHeight: 45, paddingVertical: 12},
   suggestionsContainer: {
     backgroundColor: "#f3f4f6",
-    maxHeight: 250,
-    marginTop: 20,
   },
   suggestionItem: {padding: 15},
   suggestionText: {

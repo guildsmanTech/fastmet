@@ -223,8 +223,7 @@ const SearchModal: React.FC<SearchModalProps> = ({ visible, onClose, type }) => 
     null,
   );
 
-  // Nearest drivable road, looked up only on "Confirm pin" (one paid lookup
-  // per confirm at most; server-cached).
+  // Both recent places and manual pin confirmations check road proximity.
   const [roadCheck, setRoadCheck] = useState<RoadCheck | null>(null);
   const roadAbortRef = useRef<AbortController | null>(null);
 
@@ -238,6 +237,7 @@ const SearchModal: React.FC<SearchModalProps> = ({ visible, onClose, type }) => 
   const areaAbortRef = useRef<AbortController | null>(null);
   // One place selection at a time (a slow check + a second tap).
   const selectingRef = useRef(false);
+  const sessionRef = useRef(0);
 
   const cancelRoadCheck = () => {
     roadAbortRef.current?.abort();
@@ -370,6 +370,8 @@ const SearchModal: React.FC<SearchModalProps> = ({ visible, onClose, type }) => 
   };
 
   useEffect(() => {
+    const session = sessionRef.current;
+    setOffRoadPrompt(null);
     if (visible) {
       setAdditionalDetails(haveValue?.additionalDetails || "");
       setConfirmedLocation(haveValue ?? null);
@@ -391,7 +393,10 @@ const SearchModal: React.FC<SearchModalProps> = ({ visible, onClose, type }) => 
       pickupCheckRef.current = null;
       dropoffCheckRef.current = null;
     }
-  }, [visible, haveValue?.additionalDetails, haveValue]);
+    return () => {
+      sessionRef.current = session + 1;
+    };
+  }, [visible, type, haveValue?.additionalDetails, haveValue]);
 
   useEffect(() => {
     return () => {
@@ -473,7 +478,7 @@ const SearchModal: React.FC<SearchModalProps> = ({ visible, onClose, type }) => 
     });
   };
 
-  /** Shared by search, recent and home: area check, then the map step. */
+  /** Search and home open the map after the area check. */
   const selectPlace = (coords: Coords, name: string, address: string) =>
     withAreaCheck(async () => {
       if (type === "pickup" && !(await ensurePickupAllowed(coords))) return;
@@ -494,7 +499,8 @@ const SearchModal: React.FC<SearchModalProps> = ({ visible, onClose, type }) => 
 
   const handleRecentPlacePress = async (place: LocationDetails) => {
     if (!place) return;
-    await selectPlace(place.coords, place.name, place.address);
+    Keyboard.dismiss();
+    await withAreaCheck(() => confirmPin(place, "recent"));
   };
 
   const handleCurrentLocation = async () => {
@@ -624,43 +630,45 @@ const SearchModal: React.FC<SearchModalProps> = ({ visible, onClose, type }) => 
     return { roadPoint: roadCheck.road, meters };
   }, [markerCoord, roadCheck, offRoadThresholdMeters]);
 
-  const handleMapConfirmPin = async () => {
-    if (!markerCoord) return;
-
-    const boundsError = validateCoords(
-      markerCoord.lat,
-      markerCoord.lng,
-      otherValue,
-    );
+  const confirmPin = async (
+    { coords: pin, name, address }: NonNullable<LocationDetails>,
+    source: "recent" | "map",
+  ) => {
+    const session = sessionRef.current;
+    const fromMap = source === "map";
+    const moved = fromMap && pinMoved;
+    const boundsError = validateCoords(pin.lat, pin.lng, otherValue);
     if (boundsError) {
       showValidationError(boundsError);
       shake();
       return;
     }
 
-    const pin = markerCoord;
-    let finalName = mapName;
-    let finalAddress = mapAddress;
+    let finalName = name;
+    let finalAddress = address;
 
     // Same spot as the last check → reuse it (no new lookup).
     const previous =
-      roadCheck && metersBetween(roadCheck.pin, pin) < ROAD_RECHECK_MIN_MOVE_M
+      fromMap &&
+      roadCheck &&
+      metersBetween(roadCheck.pin, pin) < ROAD_RECHECK_MIN_MOVE_M
         ? roadCheck
         : null;
 
     // Address, road and area lookups run in parallel.
-    setResolvingAddress(true);
+    if (fromMap) setResolvingAddress(true);
     const [geocoded, road, pickupCheck, dropoffCheck] = await Promise.all([
-      pinMoved ? reverseGeocode(pin.lat, pin.lng) : Promise.resolve(null),
+      moved ? reverseGeocode(pin.lat, pin.lng) : Promise.resolve(null),
       previous ? Promise.resolve(previous.road) : lookupRoadPoint(pin),
       type === "pickup"
-        ? (cachedPickupCheck(pin) ?? fetchPickupCheck(pin))
+        ? ((fromMap ? cachedPickupCheck(pin) : null) ?? fetchPickupCheck(pin))
         : Promise.resolve(null),
       type === "dropoff"
-        ? (cachedDropoffCheck(pin) ?? fetchDropoffCheck(pin))
+        ? ((fromMap ? cachedDropoffCheck(pin) : null) ?? fetchDropoffCheck(pin))
         : Promise.resolve(null),
     ]);
-    setResolvingAddress(false);
+    if (fromMap) setResolvingAddress(false);
+    if (session !== sessionRef.current) return;
 
     const areaCheck = type === "pickup" ? pickupCheck : dropoffCheck;
     if (!areaCheck) return; // couldn't check; message already shown
@@ -670,7 +678,7 @@ const SearchModal: React.FC<SearchModalProps> = ({ visible, onClose, type }) => 
       return;
     }
 
-    if (pinMoved) {
+    if (moved) {
       finalName = geocoded?.name || "Dropped pin";
       finalAddress =
         geocoded?.address || `${pin.lat.toFixed(6)}, ${pin.lng.toFixed(6)}`;
@@ -699,11 +707,20 @@ const SearchModal: React.FC<SearchModalProps> = ({ visible, onClose, type }) => 
     }
 
     // Shows the car marker + notice on the map behind the dialog.
+    if (!fromMap) goToMapStep(pin, name, address);
     setRoadCheck({ pin, road, acknowledged: true });
     setOffRoadPrompt({
       distanceLabel: formatMeters(roadMeters),
       onUse: finishConfirm,
     });
+  };
+
+  const handleMapConfirmPin = async () => {
+    if (!markerCoord) return;
+    await confirmPin(
+      { coords: markerCoord, name: mapName, address: mapAddress },
+      "map",
+    );
   };
 
   const handleFinalConfirm = async () => {
@@ -815,6 +832,11 @@ const SearchModal: React.FC<SearchModalProps> = ({ visible, onClose, type }) => 
               recentPlaces={recentPlaces}
               onRecentPlacePress={handleRecentPlacePress}
               confirmedLocation={confirmedLocation}
+              onEditPin={() => {
+                if (!confirmedLocation) return;
+                const { coords, name, address } = confirmedLocation;
+                goToMapStep(coords, name, address);
+              }}
               isContactValid={isContactValid}
               onFinalConfirm={handleFinalConfirm}
               onShowCoverage={

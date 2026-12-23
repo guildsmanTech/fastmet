@@ -3,7 +3,20 @@ import * as SecureStore from "expo-secure-store";
 
 // Google Maps terms allow keeping place coordinates for 30 days at most.
 const MAX_AGE_MS = 30 * 24 * 60 * 60 * 1000;
-const MAX_ITEMS = 3;
+const MAX_ITEMS = 5;
+
+export const MIN_SEARCH_CHARS = 2;
+
+export function matchRecentPlaces(places: LocationDetails[], text: string) {
+  const query = text.trim().toLowerCase();
+  if (query.length < MIN_SEARCH_CHARS) return [];
+  return places.filter(
+    (place): place is NonNullable<LocationDetails> =>
+      !!place &&
+      (place.name.toLowerCase().includes(query) ||
+        place.address.toLowerCase().includes(query)),
+  );
+}
 
 /** The search modal's recent places (cleared on logout and on iOS reinstall). */
 export const RECENT_PLACE_KEY = "recent_places";
