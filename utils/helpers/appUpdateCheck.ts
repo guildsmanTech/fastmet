@@ -1,3 +1,4 @@
+import {openStore} from "./openStore";
 import api from "@/lib/axios";
 import type {WhatsNewRelease} from "@/store/slices/appUpdateSlice";
 import {useAppStore} from "@/store/useAppStore";
@@ -23,7 +24,7 @@ const TIMEOUT_MS = 5000;
 // that never settles (e.g. after a forced logout).
 const HARD_TIMEOUT_MS = 8000;
 
-let inFlight: {token: string | null; check: Promise<void>} | null = null;
+let inFlight: {token: string | null; check: Promise<UpdateStatus | undefined>} | null = null;
 
 async function fetchLoggedIn(): Promise<UpdateStatus> {
   const {whatsNewSeenBuild} = useAppStore.getState();
@@ -86,8 +87,8 @@ function apply(status: UpdateStatus) {
  * the previous state is kept (nothing on first load, and a known force is
  * never cleared by a network failure). Safe to call from anywhere.
  */
-export function runUpdateCheck(): Promise<void> {
-  if (!isUpdateCheckEnabled()) return Promise.resolve();
+export function runUpdateCheck(): Promise<UpdateStatus | undefined> {
+  if (!isUpdateCheckEnabled()) return Promise.resolve(undefined);
   const token = useAppStore.getState().token ?? null;
   if (inFlight?.token === token) return inFlight.check;
   if (!token && useAppStore.getState().whatsNew) {
@@ -109,10 +110,12 @@ export function runUpdateCheck(): Promise<void> {
         status && typeof status.decision === "string"
       ) {
         apply(status);
+        return status;
       }
     })
     .catch(() => {
       // Keep the previous decision when a check fails.
+      return undefined;
     })
     .finally(() => {
       clearTimeout(timer);
@@ -120,4 +123,12 @@ export function runUpdateCheck(): Promise<void> {
     });
   inFlight = {token, check};
   return check;
+}
+
+// Use the current policy so stale notifications and trips remain safe.
+export async function openUpdateFromPush() {
+  const status = await runUpdateCheck();
+  if (status && status.decision !== "allow" && !status.deferred && status.storeUrl) {
+    await openStore(status.storeUrl);
+  }
 }

@@ -1,39 +1,10 @@
 import {useAppUpdateCheck} from "@/hooks/useAppUpdateCheck";
 import {useAppStore} from "@/store/useAppStore";
-import * as Application from "expo-application";
+import {openStore} from "@/utils/helpers/openStore";
 import {useEffect} from "react";
 import OverlayModal from "@/components/modals/OverlayModal";
-import {Keyboard, Linking, Platform, Pressable, ScrollView, Text, View} from "react-native";
+import {Keyboard, Platform, Pressable, ScrollView, Text, View} from "react-native";
 import {useSafeAreaInsets} from "react-native-safe-area-context";
-
-async function openStore(storeUrl: string) {
-  // iOS: the apps.apple.com link opens the App Store app.
-  if (Platform.OS === "ios") {
-    try {
-      await Linking.openURL(storeUrl);
-    } catch {
-      // nothing else to try
-    }
-    return;
-  }
-
-  const packageId = Application.applicationId;
-  if (packageId) {
-    try {
-      // Opens the Play Store app directly. canOpenURL is not used: on
-      // Android 11+ it needs a <queries> entry.
-      await Linking.openURL(`market://details?id=${packageId}`);
-      return;
-    } catch {
-      // fall through to the web listing
-    }
-  }
-  try {
-    await Linking.openURL(storeUrl);
-  } catch {
-    // nothing else to try
-  }
-}
 
 function UpdateDialog({
   title,

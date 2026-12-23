@@ -1,3 +1,4 @@
+import {openUpdateFromPush} from "@/utils/helpers/appUpdateCheck";
 import {
   registerForPushNotificationsAsync,
   requestNotificationPermission,
@@ -32,6 +33,15 @@ Notifications.setNotificationHandler({
     };
   },
 });
+
+function handleTap(data: Record<string, unknown>) {
+  if (data.type === "app_update") {
+    Notifications.clearLastNotificationResponse();
+    void openUpdateFromPush();
+    return;
+  }
+  handleNotificationEntry(data);
+}
 
 let coldStartResponse: Notifications.NotificationResponse | null = null;
 let hasFetchedColdStart = false;
@@ -99,7 +109,7 @@ export function usePushNotifications() {
     })();
 
     if (coldStartResponse) {
-      handleNotificationEntry(coldStartResponse.notification.request.content.data);
+      handleTap(coldStartResponse.notification.request.content.data);
       coldStartResponse = null;
     }
 
@@ -115,7 +125,7 @@ export function usePushNotifications() {
     responseListener.current =
       Notifications.addNotificationResponseReceivedListener((response) => {
         const data = response.notification.request.content.data;
-        handleNotificationEntry(data);
+        handleTap(data);
       });
 
     return () => {
